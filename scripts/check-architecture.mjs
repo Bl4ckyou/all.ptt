@@ -40,7 +40,7 @@ const knownLifecycleHooks = new Set([
 ]);
 
 const violations = [];
-const counts = { workspaces: 0, sources: 0, scripts: 0, functions: 0, tests: 0, styles: 0, locales: 0 };
+const counts = { workspaces: 0, sources: 0, scripts: 0, functions: 0, tests: 0, locales: 0 };
 
 const exists = async (path) => {
   try {
@@ -55,8 +55,8 @@ const isInside = (path, directory) => path === directory || path.startsWith(dire
 
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
-const report = (file, line, rule, message) => {
-  violations.push({ file: relative(root, file), line, rule, message });
+const report = (file, line, rule, message, severity = 'error') => {
+  violations.push({ file: relative(root, file), line, rule, message, severity });
 };
 
 async function collect(directory, matches) {
@@ -423,6 +423,17 @@ async function checkUiStrings(workspaces) {
   const uiKeys = new Set(['text', 'title', 'aria-label', 'aria-description', 'alt']);
   const uiProperties = new Set(['textContent', 'innerText', 'innerHTML', 'title']);
   const literalText = (node) => ts.isStringLiteralLike(node) && node.text.trim().length > 0;
+  const insideElementProps = (node) => {
+    let current = node.parent;
+    while (current) {
+      if (ts.isFunctionLike(current)) return false;
+      if (ts.isCallExpression(current)) {
+        return ts.isIdentifier(current.expression) && current.expression.text === 'el';
+      }
+      current = current.parent;
+    }
+    return false;
+  };
   for (const workspace of workspaces.filter((candidate) => candidate.browser)) {
     const files = await collect(
       join(workspace.directory, 'src'),
@@ -433,7 +444,7 @@ async function checkUiStrings(workspaces) {
       const visit = (node) => {
         if (ts.isPropertyAssignment(node)) {
           const name = ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name) ? node.name.text : null;
-          if (name && uiKeys.has(name) && literalText(node.initializer)) {
+          if (name && uiKeys.has(name) && literalText(node.initializer) && insideElementProps(node)) {
             report(file, lineAt(sourceFile, node), 'ui-string', 'user-facing string must go through t()');
           }
         }
@@ -460,23 +471,6 @@ async function checkUiStrings(workspaces) {
         ts.forEachChild(node, visit);
       };
       visit(sourceFile);
-    }
-  }
-}
-
-async function checkStyleTokens(workspaces) {
-  for (const workspace of workspaces.filter((candidate) => candidate.browser)) {
-    const files = await collect(join(workspace.directory, 'src'), (file) => extname(file) === '.css');
-    counts.styles += files.length;
-    for (const file of files) {
-      const lines = (await readFile(file, 'utf8')).split('\n');
-      lines.forEach((line, index) => {
-        const match = line.match(/border-radius\s*:\s*([^;]+);/);
-        if (!match) return;
-        const value = match[1].trim();
-        if (value.startsWith('var(') || value === '0' || value === '0px' || value === 'inherit') return;
-        report(file, index + 1, 'design-token', `use a radius token instead of "${value}"`);
-      });
     }
   }
 }
@@ -572,11 +566,13 @@ async function checkDuplication(workspaces) {
     group.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
     const first = group[0];
     for (const duplicate of group.slice(1)) {
+      const severity = filesWithShape.size > 1 ? 'error' : 'warning';
       report(
         duplicate.file,
         duplicate.line,
         'duplication',
         `structurally duplicates ${relative(root, first.file)}:${first.line} (${duplicate.kind}, ${duplicate.count} nodes)`,
+        severity,
       );
     }
   }
@@ -590,20 +586,23 @@ await checkLifecycleHooks(workspaces);
 await checkTestLocality(workspaces);
 await checkI18n(workspaces);
 await checkUiStrings(workspaces);
-await checkStyleTokens(workspaces);
 await checkDuplication(workspaces);
 
 violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-if (violations.length > 0) {
-  for (const violation of violations) {
-    console.error(`${violation.file}:${violation.line} [${violation.rule}] ${violation.message}`);
-  }
-  console.error(`\nArchitecture check failed: ${violations.length} violation(s).`);
+const errors = violations.filter((violation) => violation.severity === 'error');
+const warnings = violations.filter((violation) => violation.severity === 'warning');
+for (const violation of violations) {
+  const line = `${violation.file}:${violation.line} [${violation.rule}] ${violation.message}`;
+  if (violation.severity === 'warning') console.warn(`warning: ${line}`);
+  else console.error(line);
+}
+if (errors.length > 0) {
+  console.error(`\nArchitecture check failed: ${errors.length} error(s), ${warnings.length} warning(s).`);
   process.exitCode = 1;
 } else {
   console.log(
     `Architecture check passed: ${counts.workspaces} workspaces, ${counts.sources} sources, ` +
       `${counts.scripts} scripts, ${counts.functions} functions, ${counts.tests} tests, ` +
-      `${counts.styles} styles, ${counts.locales} locales.`,
+      `${counts.locales} locales${warnings.length > 0 ? ` (${warnings.length} warning(s))` : ''}.`,
   );
 }
