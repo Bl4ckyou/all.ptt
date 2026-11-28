@@ -21,9 +21,64 @@ export interface LaunchOptions {
   binary?: string;
 }
 
-interface ProcessEntry extends RunningBackend {
-  child: ChildProcess;
+export type BackendLogStream = 'system' | 'stdout' | 'stderr';
+
+export interface BackendLogLine {
+  providerId: string;
+  backendId: string;
+  stream: BackendLogStream;
+  text: string;
+  at: string;
 }
+
+export interface BackendLogSnapshot {
+  providerId: string;
+  backendId: string;
+  modelPath: string;
+  command: string;
+  startedAt: string;
+  running: boolean;
+  exitCode: number | null;
+  lines: BackendLogLine[];
+}
+
+export type BackendLogEvent =
+  | { type: 'line'; line: BackendLogLine }
+  | { type: 'status'; snapshot: BackendLogSnapshot };
+
+export class BackendLaunchError extends Error {
+  constructor(
+    message: string,
+    readonly providerId: string,
+  ) {
+    super(message);
+    this.name = 'BackendLaunchError';
+  }
+}
+
+interface LogEntry {
+  providerId: string;
+  backendId: string;
+  modelPath: string;
+  command: string;
+  startedAt: string;
+  running: boolean;
+  exitCode: number | null;
+  lines: BackendLogLine[];
+}
+
+interface ProcessEntry {
+  providerId: string;
+  backendId: string;
+  port: number;
+  modelPath: string;
+  startedAt: string;
+  child: ChildProcess;
+  entry: LogEntry;
+}
+
+const MAX_LOG_LINES = 2_000;
+const MAX_LOG_ENTRIES = 10;
 
 function portFree(port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -47,10 +102,13 @@ async function waitForHealth(
   port: number,
   healthPath = '/health',
   timeoutMs = 120_000,
+  failure?: () => Error | null,
 ): Promise<void> {
   const path = healthPath.startsWith('/') ? healthPath : `/${healthPath}`;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    const error = failure?.();
+    if (error) throw error;
     if (child.exitCode !== null) throw new Error('backend exited before becoming ready');
     try {
       const response = await fetch(`http://127.0.0.1:${port}${path}`);
@@ -63,8 +121,18 @@ async function waitForHealth(
   throw new Error('backend did not become ready in time');
 }
 
+function quote(value: string): string {
+  return /[\s"'$`\\]/.test(value) ? `"${value.replaceAll('"', '\\"')}"` : value;
+}
+
+export function formatCommand(binary: string, args: string[]): string {
+  return [binary, ...args].map(quote).join(' ');
+}
+
 export class BackendLauncher {
   private readonly processes = new Map<string, ProcessEntry>();
+  private readonly logs = new Map<string, LogEntry>();
+  private readonly listeners = new Set<(event: BackendLogEvent) => void>();
 
   constructor(
     private readonly root: string,
@@ -72,7 +140,74 @@ export class BackendLauncher {
   ) {}
 
   list(): RunningBackend[] {
-    return [...this.processes.values()].map(({ child: _child, ...rest }) => rest);
+    return [...this.processes.values()].map((entry) => ({
+      providerId: entry.providerId,
+      backendId: entry.backendId,
+      port: entry.port,
+      modelPath: entry.modelPath,
+      startedAt: entry.startedAt,
+      log: entry.entry.lines.map((line) => line.text),
+    }));
+  }
+
+  history(): BackendLogSnapshot[] {
+    return [...this.logs.values()]
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+      .map((entry) => this.toSnapshot(entry));
+  }
+
+  snapshot(providerId: string): BackendLogSnapshot | null {
+    const entry = this.logs.get(providerId);
+    return entry ? this.toSnapshot(entry) : null;
+  }
+
+  subscribe(listener: (event: BackendLogEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private toSnapshot(entry: LogEntry): BackendLogSnapshot {
+    return {
+      providerId: entry.providerId,
+      backendId: entry.backendId,
+      modelPath: entry.modelPath,
+      command: entry.command,
+      startedAt: entry.startedAt,
+      running: entry.running,
+      exitCode: entry.exitCode,
+      lines: [...entry.lines],
+    };
+  }
+
+  private emit(event: BackendLogEvent): void {
+    for (const listener of this.listeners) listener(event);
+  }
+
+  private status(entry: LogEntry): void {
+    this.emit({ type: 'status', snapshot: this.toSnapshot(entry) });
+  }
+
+  private push(entry: LogEntry, stream: BackendLogStream, text: string): void {
+    const line: BackendLogLine = {
+      providerId: entry.providerId,
+      backendId: entry.backendId,
+      stream,
+      text,
+      at: new Date().toISOString(),
+    };
+    entry.lines.push(line);
+    if (entry.lines.length > MAX_LOG_LINES) entry.lines.shift();
+    this.emit({ type: 'line', line });
+  }
+
+  private remember(entry: LogEntry): void {
+    this.logs.set(entry.providerId, entry);
+    if (this.logs.size <= MAX_LOG_ENTRIES) return;
+
+    const oldest = [...this.logs.values()]
+      .filter((candidate) => !candidate.running)
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
+    if (oldest) this.logs.delete(oldest.providerId);
   }
 
   async launch(options: LaunchOptions): Promise<RunningBackend> {
@@ -98,42 +233,97 @@ export class BackendLauncher {
       ...(options.extraArgs ?? []),
     ];
 
-    const child = spawn(resolved.record.binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const command = formatCommand(resolved.record.binary, args);
+    const entry: LogEntry = {
+      providerId,
+      backendId: resolved.backendId,
+      modelPath: options.modelPath,
+      command,
+      startedAt: new Date().toISOString(),
+      running: true,
+      exitCode: null,
+      lines: [],
+    };
+    this.remember(entry);
+    this.push(entry, 'system', `$ ${command}`);
+    this.status(entry);
 
-    const entry: ProcessEntry = {
+    const child = spawn(resolved.record.binary, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    const processEntry: ProcessEntry = {
       providerId,
       backendId: resolved.backendId,
       port,
       modelPath: options.modelPath,
-      startedAt: new Date().toISOString(),
-      log: [],
+      startedAt: entry.startedAt,
       child,
+      entry,
     };
-    this.processes.set(providerId, entry);
+    this.processes.set(providerId, processEntry);
 
-    const append = (chunk: Buffer): void => {
-      for (const line of chunk.toString().split('\n')) {
-        if (!line.trim()) continue;
-        entry.log.push(line.trim());
-        if (entry.log.length > 200) entry.log.shift();
+    // Keep partial lines between chunks so progress output stays readable.
+    const buffers: Record<'stdout' | 'stderr', string> = { stdout: '', stderr: '' };
+    const append = (stream: 'stdout' | 'stderr', chunk: Buffer): void => {
+      const parts = `${buffers[stream]}${chunk.toString('utf8')}`.split(/\r?\n/);
+      buffers[stream] = parts.pop() ?? '';
+      for (const line of parts) {
+        if (line.trim()) this.push(entry, stream, line);
       }
     };
-    child.stdout?.on('data', append);
-    child.stderr?.on('data', append);
+    const flush = (stream: 'stdout' | 'stderr'): void => {
+      const line = buffers[stream];
+      buffers[stream] = '';
+      if (line.trim()) this.push(entry, stream, line);
+    };
 
-    child.on('exit', () => {
+    child.stdout?.on('data', (chunk: Buffer) => append('stdout', chunk));
+    child.stderr?.on('data', (chunk: Buffer) => append('stderr', chunk));
+
+    let spawnError: Error | null = null;
+    child.on('error', (error) => {
+      spawnError = error;
+      this.push(entry, 'system', `failed to start: ${error.message}`);
+    });
+    child.on('exit', (code, signal) => {
+      flush('stdout');
+      flush('stderr');
+      entry.running = false;
+      entry.exitCode = code;
+      this.push(
+        entry,
+        'system',
+        signal ? `process terminated (${signal})` : `process exited with code ${code ?? '?'}`,
+      );
+      this.status(entry);
       this.processes.delete(providerId);
       this.onExit?.(providerId);
     });
 
     try {
-      await waitForHealth(child, port, options.local?.health);
+      await waitForHealth(child, port, options.local?.health, undefined, () => spawnError);
     } catch (error) {
       child.kill('SIGTERM');
       this.processes.delete(providerId);
-      const tail = entry.log.slice(-5).join('\n');
-      throw new Error(`${(error as Error).message}${tail ? `\n${tail}` : ''}`);
+      const message = (error as Error).message;
+      this.push(entry, 'system', `launch failed: ${message}`);
+      if (entry.running) {
+        entry.running = false;
+        entry.exitCode = child.exitCode;
+        this.status(entry);
+      }
+      const tail = entry.lines
+        .filter((line) => line.stream !== 'system')
+        .slice(-8)
+        .map((line) => line.text)
+        .join('\n');
+      throw new BackendLaunchError(`${message}${tail ? `\n${tail}` : ''}`, providerId);
     }
+
+    const elapsed = Date.now() - Date.parse(entry.startedAt);
+    this.push(entry, 'system', `ready on http://127.0.0.1:${port} (${elapsed} ms)`);
 
     return {
       providerId,
@@ -141,7 +331,7 @@ export class BackendLauncher {
       port,
       modelPath: entry.modelPath,
       startedAt: entry.startedAt,
-      log: entry.log,
+      log: entry.lines.map((line) => line.text),
     };
   }
 

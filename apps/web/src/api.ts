@@ -3,6 +3,8 @@ import type { GgufModelInfo } from '@ptt/core';
 import type {
   AuxiliaryFile,
   BackendLatestInfo,
+  BackendLogEvent,
+  BackendLogSnapshot,
   BackendSettingsInfo,
   BackendsInfo,
   ConversationMeta,
@@ -54,6 +56,24 @@ export async function getBackends(): Promise<BackendsInfo> {
   const response = await fetch('/api/backends');
   if (!response.ok) throw new Error('failed to load backends');
   return (await response.json()) as BackendsInfo;
+}
+
+export async function getBackendLogs(): Promise<BackendLogSnapshot[]> {
+  const response = await fetch('/api/backends/logs');
+  if (!response.ok) throw new Error('failed to load backend logs');
+  return ((await response.json()) as { logs: BackendLogSnapshot[] }).logs;
+}
+
+export function streamBackendLogs(onEvent: (event: BackendLogEvent) => void): () => void {
+  const source = new EventSource('/api/backends/logs/stream');
+  source.onmessage = (message) => {
+    try {
+      onEvent(JSON.parse(message.data) as BackendLogEvent);
+    } catch {
+      // ignore malformed events and keep the stream alive
+    }
+  };
+  return () => source.close();
 }
 
 export async function getBackendLatest(): Promise<BackendLatestInfo> {
@@ -266,8 +286,11 @@ export async function launchBackend(backendId: string, modelPath: string): Promi
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ backendId, modelPath }),
   });
-  if (!response.ok) throw new Error('backend launch failed');
-  return (await response.json()) as LaunchResult;
+  const body = (await response.json().catch(() => null)) as
+    | (LaunchResult & { message?: string })
+    | null;
+  if (!response.ok) throw new Error(body?.message ?? 'backend launch failed');
+  return body as LaunchResult;
 }
 
 export async function stopBackend(providerId: string): Promise<void> {

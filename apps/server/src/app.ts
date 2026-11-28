@@ -2,6 +2,8 @@ import type { AppContext } from './context.js';
 import { Router } from './router.js';
 import {
   backendLatestRoute,
+  backendLogStreamRoute,
+  backendLogsRoute,
   backendSettingsRoute,
   backendsRoute,
   cancelJobRoute,
@@ -66,6 +68,8 @@ export function createApp(context: AppContext): Router {
     .get('/api/backends', backendsRoute(context))
     .get('/api/backends/latest', backendLatestRoute(context))
     .get('/api/backends/settings', backendSettingsRoute(context))
+    .get('/api/backends/logs', backendLogsRoute(context))
+    .get('/api/backends/logs/stream', backendLogStreamRoute(context))
     .post('/api/backends/install', installBackendRoute(context))
     .post('/api/backends/update', updateBackendsRoute(context))
     .post('/api/backends/custom/local', addLocalBackendRoute(context))

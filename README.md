@@ -41,7 +41,8 @@ data-driven and editable.
 - **Progress controls**: install and update jobs show a top progress bar with
   pause, resume and cancel.
 - **Backend lifecycle from the UI**: launch a model with an installed backend on
-  a free port and stop it again.
+  a free port and stop it again, with a live console window showing the exact
+  command, stdout/stderr and launch errors.
 - **Model discovery**: scans the Hugging Face cache and extra folders for GGUF
   files, with search, sorting, favourites and "open folder".
 - **Metadata-aware classification**: detects mmproj, MTP, assistant, DFlash,

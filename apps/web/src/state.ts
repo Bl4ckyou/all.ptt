@@ -23,6 +23,7 @@ export interface State {
   messages: ChatMessage[];
   streaming: boolean;
   error: string | null;
+  errorDetail: string | null;
   busy: string | null;
   hardware: HardwareInfo | null;
   recommended: string | null;
@@ -54,6 +55,7 @@ export const state: State = {
   messages: [],
   streaming: false,
   error: null,
+  errorDetail: null,
   busy: null,
   hardware: null,
   recommended: null,

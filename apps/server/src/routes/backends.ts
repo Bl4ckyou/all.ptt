@@ -1,4 +1,5 @@
 import {
+  BackendLaunchError,
   buildSettingArgs,
   detectTarget,
   fetchReleases,
@@ -326,13 +327,49 @@ export function launchBackendRoute(context: AppContext): Handler {
         extraArgs,
       });
     } catch (error) {
-      sendJson(res, 500, { error: 'error.launch', message: (error as Error).message });
+      sendJson(res, 500, {
+        error: 'error.launch',
+        message: (error as Error).message,
+        ...(error instanceof BackendLaunchError ? { providerId: error.providerId } : {}),
+      });
     }
   };
 }
 
 interface StopBody {
   providerId?: string;
+}
+
+export function backendLogsRoute(context: AppContext): Handler {
+  return async ({ res }) => {
+    sendJson(res, 200, { logs: context.launcher.history() });
+  };
+}
+
+export function backendLogStreamRoute(context: AppContext): Handler {
+  return async ({ req, res }) => {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+    });
+
+    const send = (event: unknown): void => {
+      if (!res.writableEnded) res.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+
+    for (const snapshot of context.launcher.history()) send({ type: 'status', snapshot });
+    const unsubscribe = context.launcher.subscribe(send);
+    const keepAlive = setInterval(() => {
+      if (!res.writableEnded) res.write(': keep-alive\n\n');
+    }, 15_000);
+    keepAlive.unref();
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      unsubscribe();
+    });
+  };
 }
 
 export function stopBackendRoute(context: AppContext): Handler {

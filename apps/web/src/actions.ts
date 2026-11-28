@@ -55,4 +55,5 @@ export interface Actions {
   ): Promise<void>;
   launchModel(model: LocalModelInfo, backendId: string): Promise<void>;
   stopBackend(providerId: string): Promise<void>;
+  openBackendConsole(providerId?: string): void;
 }

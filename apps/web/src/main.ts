@@ -58,6 +58,7 @@ import type {
   SettingValue,
 } from './types.js';
 import { createChat } from './views/chat.js';
+import { mountConsole } from './views/console.js';
 import { createJobBar } from './views/job-bar.js';
 import { createManage } from './views/manage.js';
 import { openNotesModal } from './views/notes-modal.js';
@@ -352,9 +353,16 @@ async function saveModelConfigAction(
   await saveModelConfig(path, settings, extraArgs);
 }
 
+function openBackendConsole(providerId?: string): void {
+  const query = providerId ? `?provider=${encodeURIComponent(providerId)}` : '';
+  window.open(`/console${query}`, 'ptt-backend-console', 'popup=yes,width=860,height=560');
+}
+
 async function launchModel(model: LocalModelInfo, backendId: string): Promise<void> {
+  openBackendConsole();
   state.busy = 'status-launching';
   state.error = null;
+  state.errorDetail = null;
   notify();
 
   try {
@@ -367,8 +375,9 @@ async function launchModel(model: LocalModelInfo, backendId: string): Promise<vo
     state.providerId = run.providerId;
     state.model = models.find((entry) => entry.provider === run.providerId)?.id ?? null;
     state.view = 'chat';
-  } catch {
+  } catch (error) {
     state.error = 'error-launch';
+    state.errorDetail = (error as Error).message;
   }
 
   state.busy = null;
@@ -639,6 +648,7 @@ const actions: Actions = {
   saveModelConfig: saveModelConfigAction,
   launchModel,
   stopBackend: stopBackendAction,
+  openBackendConsole,
 };
 
 async function bootstrap(): Promise<void> {
@@ -656,6 +666,12 @@ async function bootstrap(): Promise<void> {
       : detectLocale(navigator.languages, meta.locales, meta.defaultLocale);
   storeLocale(state.locale);
   await loadI18n(state.locale, state.defaultLocale);
+
+  if (window.location.pathname === '/console') {
+    const provider = new URLSearchParams(window.location.search).get('provider');
+    mountConsole({ provider });
+    return;
+  }
 
   const { providers } = await getProviders();
   state.providers = providers;

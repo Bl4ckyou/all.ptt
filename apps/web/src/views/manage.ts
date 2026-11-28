@@ -1529,7 +1529,10 @@ export function createManage(actions: Actions): Manage {
             text: run.modelPath.split(/[/\\]/).pop() ?? run.modelPath,
           }),
         ]),
-        button('stop', t('manage-stop'), () => void actions.stopBackend(run.providerId), 'danger'),
+        el('div', { class: 'run-actions' }, [
+          button('terminal', t('console-open'), () => actions.openBackendConsole(run.providerId)),
+          button('stop', t('manage-stop'), () => void actions.stopBackend(run.providerId), 'danger'),
+        ]),
       ]),
     );
 
@@ -1558,6 +1561,7 @@ export function createManage(actions: Actions): Manage {
             () => openAddBackendModal(actions, () => void actions.refreshBackends()),
             'primary',
           ),
+          button('terminal', t('console-open'), () => actions.openBackendConsole()),
           button('download', t('manage-update-project'), () => void actions.updateProject()),
           button('refresh', t('manage-update-all'), () => void actions.updateBackends()),
         ]),
@@ -1566,6 +1570,14 @@ export function createManage(actions: Actions): Manage {
 
     if (state.busy) nodes.push(el('p', { class: 'manage-busy' }, [icon('sparkles', 'icon small'), t(state.busy)]));
     if (state.error) nodes.push(el('p', { class: 'manage-error' }, [icon('x'), t(state.error)]));
+    if (state.error === 'error-launch' && state.errorDetail) {
+      nodes.push(
+        el('div', { class: 'manage-error-detail' }, [
+          el('pre', { class: 'manage-error-log', text: state.errorDetail }),
+          button('terminal', t('console-open'), () => actions.openBackendConsole()),
+        ]),
+      );
+    }
     if (state.updateReady) {
       nodes.push(
         el('div', { class: 'manage-notice' }, [

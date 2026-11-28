@@ -70,6 +70,31 @@ export interface RunningBackendInfo {
   startedAt: string;
 }
 
+export type BackendLogStream = 'system' | 'stdout' | 'stderr';
+
+export interface BackendLogLine {
+  providerId: string;
+  backendId: string;
+  stream: BackendLogStream;
+  text: string;
+  at: string;
+}
+
+export interface BackendLogSnapshot {
+  providerId: string;
+  backendId: string;
+  modelPath: string;
+  command: string;
+  startedAt: string;
+  running: boolean;
+  exitCode: number | null;
+  lines: BackendLogLine[];
+}
+
+export type BackendLogEvent =
+  | { type: 'line'; line: BackendLogLine }
+  | { type: 'status'; snapshot: BackendLogSnapshot };
+
 export interface BackendLatestInfo {
   latest: Record<string, Record<string, string>>;
 }

@@ -99,5 +99,12 @@ export {
 } from './configs.js';
 export type { ModelConfig, ModelConfigMap } from './configs.js';
 export { readJsonFile, writeJsonFile } from './json-file.js';
-export { BackendLauncher, findFreePort } from './launch.js';
-export type { LaunchOptions, RunningBackend } from './launch.js';
+export { BackendLauncher, BackendLaunchError, findFreePort, formatCommand } from './launch.js';
+export type {
+  BackendLogEvent,
+  BackendLogLine,
+  BackendLogSnapshot,
+  BackendLogStream,
+  LaunchOptions,
+  RunningBackend,
+} from './launch.js';
