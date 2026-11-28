@@ -1,0 +1,52 @@
+import { fileURLToPath } from 'node:url';
+import { collectHardcoded } from './hardcoded.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const args = new Set(process.argv.slice(2));
+const json = args.has('--json');
+const strict = args.has('--strict');
+const only = [...args]
+  .find((arg) => arg.startsWith('--only='))
+  ?.slice('--only='.length)
+  .split(',')
+  .filter(Boolean);
+
+const { findings, summary } = await collectHardcoded(root);
+const visible = only ? findings.filter((entry) => only.includes(entry.kind)) : findings;
+
+if (json) {
+  console.log(JSON.stringify({ summary, findings: visible }, null, 2));
+  process.exit(0);
+}
+
+const titles = {
+  flag: 'Backend flags',
+  backend: 'Backend names',
+  repository: 'Repositories',
+  'model-file': 'Model files',
+  url: 'URLs',
+};
+
+console.log('Hardcoded backend knowledge');
+console.log(
+  `${summary.total} reference(s): ${summary.flags} flag(s) ` +
+    `(${summary.codeOnlyFlags} code-only), ${summary.backends} backend name(s), ` +
+    `${summary.repositories} repository(ies), ${summary.modelFiles} model file(s), ` +
+    `${summary.urls} URL(s).`,
+);
+
+for (const kind of ['flag', 'backend', 'repository', 'model-file', 'url']) {
+  const entries = visible.filter((entry) => entry.kind === kind);
+  if (entries.length === 0) continue;
+  console.log(`\n${titles[kind]} (${entries.length})`);
+  for (const entry of entries) {
+    const location = `${entry.file}:${entry.line}`;
+    const context = entry.context ? ` · ${entry.context}` : '';
+    console.log(`  ${location.padEnd(58)} ${entry.value.padEnd(32)} ${entry.status}${context}`);
+  }
+}
+
+console.log(
+  '\n"data" = already described in backends.json; "code-only" = only lives in TypeScript; ' +
+    '"external" = documentation link.',
+);

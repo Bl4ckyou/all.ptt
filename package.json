@@ -33,7 +33,8 @@
     "backend:list": "tsx scripts/backends.ts list",
     "backend:install": "tsx scripts/backends.ts install",
     "backend:update": "tsx scripts/backends.ts update",
-    "sync:gguf-types": "node scripts/sync-gguf-types.mjs"
+    "sync:gguf-types": "node scripts/sync-gguf-types.mjs",
+    "audit:hardcoded": "node scripts/audit-hardcoded.mjs"
   },
   "devDependencies": {
     "@fluent/syntax": "^0.19.0",

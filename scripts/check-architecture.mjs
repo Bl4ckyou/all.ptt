@@ -4,6 +4,7 @@ import { builtinModules } from 'node:module';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { collectHardcoded } from './hardcoded.mjs';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const ignoredDirectories = new Set([
@@ -587,6 +588,7 @@ await checkTestLocality(workspaces);
 await checkI18n(workspaces);
 await checkUiStrings(workspaces);
 await checkDuplication(workspaces);
+const hardcoded = await collectHardcoded(root);
 
 violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 const errors = violations.filter((violation) => violation.severity === 'error');
@@ -604,5 +606,11 @@ if (errors.length > 0) {
     `Architecture check passed: ${counts.workspaces} workspaces, ${counts.sources} sources, ` +
       `${counts.scripts} scripts, ${counts.functions} functions, ${counts.tests} tests, ` +
       `${counts.locales} locales${warnings.length > 0 ? ` (${warnings.length} warning(s))` : ''}.`,
+  );
+  console.log(
+    `Backend knowledge: ${hardcoded.summary.flags} flag reference(s) ` +
+      `(${hardcoded.summary.codeOnlyFlags} code-only), ${hardcoded.summary.backends} backend ` +
+      `name(s), ${hardcoded.summary.repositories} repository(ies), ` +
+      `${hardcoded.summary.modelFiles} model file(s). Run \`npm run audit:hardcoded\` for the full view.`,
   );
 }

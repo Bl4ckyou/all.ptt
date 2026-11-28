@@ -307,6 +307,7 @@ npm run dev          # API + web with hot reload
 npm run check        # typecheck + i18n parity + tests
 npm test             # unit tests
 npm run check:i18n   # translation gate
+npm run audit:hardcoded # view hardcoded backend flags, names and repositories
 npm run build        # web + server bundle
 ```
 
