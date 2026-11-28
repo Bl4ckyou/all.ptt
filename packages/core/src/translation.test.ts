@@ -5,6 +5,7 @@ import {
   languageName,
   protectTokens,
   restoreTokens,
+  segmentText,
 } from './translation.js';
 
 function roundTrip(text: string): string | null {
@@ -26,9 +27,39 @@ describe('protectTokens', () => {
     );
   });
 
+  it('protects technical names introduced by a dash', () => {
+    const { tokens } = protectTokens(
+      'NUMA --numa: - distribute: spread over nodes - isolate: one node - numactl: use its CPU map',
+    );
+    expect(tokens).toContain('--numa');
+    expect(tokens).toContain('- distribute');
+    expect(tokens).toContain('- isolate');
+    expect(tokens).toContain('- numactl');
+  });
+
+  it('does not treat ordinary hyphenated words as list keys', () => {
+    const { tokens } = protectTokens('A state-of-the-art memory-mapped model.');
+    expect(tokens).toEqual([]);
+  });
+
   it('protects urls and plain float types', () => {
     const { tokens } = protectTokens('Use f16 or BF16 from https://example.test/model');
-    expect(tokens).toEqual(['https://example.test/model', 'BF16']);
+    expect([...tokens].sort()).toEqual(['BF16', 'https://example.test/model'].sort());
+  });
+
+  it('segments prose from technical fragments', () => {
+    const segments = segmentText('Use --threads and - distribute, see https://example.test `cmd`.');
+    expect(segments.map((segment) => [segment.kind, segment.text])).toEqual([
+      ['text', 'Use '],
+      ['technical', '--threads'],
+      ['text', ' and '],
+      ['technical', '- distribute'],
+      ['text', ', see '],
+      ['url', 'https://example.test'],
+      ['text', ' '],
+      ['code', '`cmd`'],
+      ['text', '.'],
+    ]);
   });
 
   it('round-trips the original text', () => {

@@ -1,28 +1,73 @@
 const PLACEHOLDER = /[\uE000](\d+)[\uE001]/g;
 
+// Technical fragments that must never be translated. The rules are structural
+// (code spans, URLs, flags, list keys, placeholders, quant names), never a
+// list of specific words.
 const TOKEN_PATTERNS: RegExp[] = [
   /`[^`]+`/g,
-  /https?:\/\/[^\s)]+/g,
+  /https?:\/\/[^\s<>"']+/g,
   /--[a-zA-Z0-9][a-zA-Z0-9-]*/g,
+  /(?<=^|[\s(])-\s+[a-zA-Z0-9][\w.-]*/g,
+  /(?<=^|[\s(])-[a-zA-Z0-9][\w.-]*/g,
   /\{[a-zA-Z0-9_-]+\}/g,
   /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g,
   /\b(?:F16|F32|BF16|FP8|NVFP4)\b/g,
 ];
+
+const COMBINED = new RegExp(
+  TOKEN_PATTERNS.map((pattern, index) => `(?<t${index}>${pattern.source})`).join('|'),
+  'g',
+);
+
+const CODE_KIND = 0;
+const URL_KIND = 1;
+
+export type TextSegmentKind = 'text' | 'code' | 'url' | 'technical';
+
+export interface TextSegment {
+  kind: TextSegmentKind;
+  text: string;
+}
 
 export interface ProtectedText {
   masked: string;
   tokens: string[];
 }
 
-export function protectTokens(text: string): ProtectedText {
-  let masked = text;
-  const tokens: string[] = [];
+/** Split text into prose and technical fragments, using the same rules as MT. */
+export function segmentText(text: string): TextSegment[] {
+  const segments: TextSegment[] = [];
+  let last = 0;
 
-  for (const pattern of TOKEN_PATTERNS) {
-    masked = masked.replace(pattern, (match) => {
-      const index = tokens.push(match) - 1;
-      return `\uE000${index}\uE001`;
+  for (const match of text.matchAll(COMBINED)) {
+    const index = match.index ?? 0;
+    if (index > last) segments.push({ kind: 'text', text: text.slice(last, index) });
+
+    const group = TOKEN_PATTERNS.findIndex(
+      (_pattern, groupIndex) => match.groups?.[`t${groupIndex}`] !== undefined,
+    );
+    segments.push({
+      kind: group === CODE_KIND ? 'code' : group === URL_KIND ? 'url' : 'technical',
+      text: match[0],
     });
+    last = index + match[0].length;
+  }
+
+  if (last < text.length) segments.push({ kind: 'text', text: text.slice(last) });
+  return segments;
+}
+
+export function protectTokens(text: string): ProtectedText {
+  const tokens: string[] = [];
+  let masked = '';
+
+  for (const segment of segmentText(text)) {
+    if (segment.kind === 'text') {
+      masked += segment.text;
+      continue;
+    }
+    const index = tokens.push(segment.text) - 1;
+    masked += `\uE000${index}\uE001`;
   }
 
   return { masked, tokens };

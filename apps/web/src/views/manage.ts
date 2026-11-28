@@ -9,6 +9,7 @@ import type { Actions } from '../actions.js';
 import { openAddBackendModal } from './add-backend-modal.js';
 import { el, option } from '../dom.js';
 import { currentLocale, t, tDefault } from '../i18n.js';
+import { descriptionNodes } from '../links.js';
 import { icon, type IconName } from '../icons.js';
 import { draftCategory, draftMatchScore, mmprojMatchScore } from '../matching.js';
 import { state } from '../state.js';
@@ -613,6 +614,9 @@ export function createManage(actions: Actions): Manage {
     mode: 'core' | 'binary' | 'result' = 'core',
   ): HTMLElement {
     const binary = !setting.descriptionKey;
+    const description = setting.descriptionKey
+      ? t(setting.descriptionKey)
+      : (setting.descriptionLocale || setting.description || '');
     const title: Node[] = binary
       ? [
           el('code', { class: 'setting-flag', text: setting.flag ?? `--${setting.id}` }),
@@ -638,12 +642,7 @@ export function createManage(actions: Actions): Manage {
     return el('div', { class: `setting-row${setting.type === 'path' ? ' path-row' : ''}` }, [
       el('div', { class: 'setting-info' }, [
         el('div', { class: 'setting-title-row' }, title),
-        el('span', {
-          class: 'setting-desc muted',
-          text: setting.descriptionKey
-            ? t(setting.descriptionKey)
-            : (setting.descriptionLocale || setting.description || ''),
-        }),
+        el('span', { class: 'setting-desc muted' }, descriptionNodes(description)),
       ]),
       settingControl(setting),
     ]);
@@ -812,7 +811,7 @@ export function createManage(actions: Actions): Manage {
                       const desc = row.element.querySelector('.setting-desc');
                       const text = fresh.descriptionLocale || fresh.description || '';
                       if (desc && text && desc.textContent !== text) {
-                        desc.textContent = text;
+                        desc.replaceChildren(...descriptionNodes(text));
                         row.setting.descriptionLocale = fresh.descriptionLocale;
                         row.setting.description = fresh.description;
                       }

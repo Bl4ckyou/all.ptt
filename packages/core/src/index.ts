@@ -16,5 +16,8 @@ export {
   languageName,
   protectTokens,
   restoreTokens,
+  segmentText,
   type ProtectedText,
+  type TextSegment,
+  type TextSegmentKind,
 } from './translation.js';

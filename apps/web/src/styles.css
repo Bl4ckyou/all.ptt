@@ -2464,3 +2464,23 @@ select.control {
 .settings-host {
   max-height: 58vh;
 }
+
+.setting-code {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--panel-soft);
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+
+.setting-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  word-break: break-all;
+}
+
+.setting-link:hover {
+  color: var(--accent);
+  text-decoration-thickness: 2px;
+}
