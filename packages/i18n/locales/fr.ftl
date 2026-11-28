@@ -74,6 +74,8 @@ manage-config-none = Aucun réglage disponible pour ce backend.
 error-config = Impossible d'enregistrer les réglages.
 setting-context-size = Taille du contexte
 setting-context-size-desc = Nombre de tokens gardés en contexte. Plus haut = plus de mémoire.
+setting-jinja = Templates Jinja
+setting-jinja-desc = Utilise le template de chat Jinja du modèle. Désactive-le pour revenir aux templates intégrés du backend.
 setting-gpu-layers = Couches GPU
 setting-gpu-layers-desc = Combien de couches du modèle tournent sur le GPU. 0 = tout sur le CPU.
 setting-threads = Threads CPU
@@ -141,6 +143,7 @@ setting-min-p-desc = Élimine les tokens sous cette probabilité relative.
 setting-repeat-penalty = Pénalité de répétition
 setting-repeat-penalty-desc = Pénalise les tokens répétés. 1.0 désactive la pénalité.
 manage-memory-estimate = Estimation mémoire — RAM ≈ { $ram } · VRAM ≈ { $vram }
+manage-unknown = inconnu
 manage-advanced = Réglages avancés
 manage-raw-options = Options brutes du binaire
 manage-raw-search = Rechercher dans les options brutes
@@ -280,6 +283,7 @@ backend-add-local = Local
 backend-add-github = GitHub
 backend-id = Identifiant
 backend-label = Nom affiché
+backend-label-placeholder = Mon backend
 backend-path = Chemin du binaire
 backend-model-arg = Argument du modèle
 backend-health = Chemin de santé

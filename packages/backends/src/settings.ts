@@ -28,6 +28,7 @@ export async function discoverFlags(binary: string): Promise<Set<string> | null>
 
 function mappingOf(mapping: SettingMapping): {
   flag?: string;
+  offFlag?: string;
   invert?: boolean;
   default?: string | number | boolean;
   choices?: string[];
@@ -153,6 +154,10 @@ export function buildSettingArgs(
 
     if (definition.type === 'boolean') {
       const enabled = value === true || value === 'true';
+      if (override.offFlag) {
+        args.push(enabled ? flag : override.offFlag);
+        continue;
+      }
       const include = invert ? !enabled : enabled;
       if (include) args.push(flag);
       continue;

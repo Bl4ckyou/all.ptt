@@ -253,8 +253,8 @@ export function createManage(actions: Actions): Manage {
     });
 
     estimateEl.textContent = t('manage-memory-estimate', {
-      ram: formatBytes(estimate.ramBytes),
-      vram: formatBytes(estimate.vramBytes),
+      ram: formatBytes(estimate.ramBytes) || t('manage-unknown'),
+      vram: formatBytes(estimate.vramBytes) || t('manage-unknown'),
     });
   }
 

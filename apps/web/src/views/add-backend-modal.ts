@@ -12,7 +12,7 @@ function field(label: string, input: HTMLInputElement): HTMLElement {
 
 export function openAddBackendModal(actions: Actions, onDone: () => void): void {
   const idInput = el('input', { class: 'control', attrs: { placeholder: 'my-backend' } });
-  const labelInput = el('input', { class: 'control', attrs: { placeholder: 'My backend' } });
+  const labelInput = el('input', { class: 'control', attrs: { placeholder: t('backend-label-placeholder') } });
   const pathInput = el('input', {
     class: 'control',
     attrs: { placeholder: '/opt/my-backend/server' },

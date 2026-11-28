@@ -8,6 +8,7 @@
   },
   "settings": {
     "context-size": { "type": "number", "category": "model", "default": 4096, "min": 0, "descriptionKey": "setting-context-size-desc" },
+    "jinja": { "type": "boolean", "category": "model", "default": true, "descriptionKey": "setting-jinja-desc" },
     "gpu-layers": { "type": "number", "category": "gpu", "default": 0, "min": 0, "descriptionKey": "setting-gpu-layers-desc" },
     "threads": { "type": "number", "category": "cpu", "default": -1, "min": -1, "descriptionKey": "setting-threads-desc" },
     "threads-batch": { "type": "number", "category": "cpu", "default": -1, "min": -1, "advanced": true, "descriptionKey": "setting-threads-batch-desc" },
@@ -100,6 +101,7 @@
       },
       "settings": {
         "context-size": "--ctx-size",
+        "jinja": { "flag": "--jinja", "offFlag": "--no-jinja" },
         "gpu-layers": "--n-gpu-layers",
         "threads": "--threads",
         "threads-batch": "--threads-batch",
@@ -218,6 +220,7 @@
       },
       "settings": {
         "context-size": "--ctx-size",
+        "jinja": { "flag": "--jinja" },
         "gpu-layers": "--gpu-layers",
         "threads": "--threads",
         "threads-batch": "--threads-batch",

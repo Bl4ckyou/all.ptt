@@ -60,6 +60,16 @@ describe('buildSettingArgs', () => {
     expect(buildSettingArgs(ik, manifest.settings, { mmap: true })).toEqual([]);
   });
 
+  it('maps the Jinja toggle to the flags each backend supports', () => {
+    const llama = manifest.backends['llama-cpp'];
+    expect(buildSettingArgs(llama, manifest.settings, { jinja: true })).toEqual(['--jinja']);
+    expect(buildSettingArgs(llama, manifest.settings, { jinja: false })).toEqual(['--no-jinja']);
+
+    const ik = manifest.backends['ik-llama-cpp'];
+    expect(buildSettingArgs(ik, manifest.settings, { jinja: true })).toEqual(['--jinja']);
+    expect(buildSettingArgs(ik, manifest.settings, { jinja: false })).toEqual([]);
+  });
+
   it('maps CPU range to both backends', () => {
     expect(
       buildSettingArgs(manifest.backends['llama-cpp'], manifest.settings, { 'cpu-range': '0-7' }),

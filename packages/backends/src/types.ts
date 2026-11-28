@@ -58,6 +58,7 @@ export type SettingsCatalog = Record<string, SettingDefinition>;
 
 export interface SettingMappingObject {
   flag?: string;
+  offFlag?: string;
   invert?: boolean;
   default?: string | number | boolean;
   choices?: string[];

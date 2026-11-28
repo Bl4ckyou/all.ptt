@@ -48,8 +48,8 @@ data-driven and editable.
 - **Metadata-aware classification**: detects mmproj, MTP, assistant, DFlash,
   DSpark, Eagle3, LiliCorr and DFlash2 files from GGUF metadata, not only names.
 - **Per-model settings**: semantic settings with per-backend flag mappings,
-  normal/advanced sections, OS-aware options, and a live RAM/VRAM estimate
-  computed from GGUF metadata.
+  normal/advanced sections, an explicit **Jinja chat template** toggle,
+  OS-aware options, and a live RAM/VRAM estimate computed from GGUF metadata.
 - **Speculative decoding**: draft models, automatic speculative type selection,
   file-less n-gram/suffix stages, and combinations such as MTP + n-gram.
 - **Projects and conversations** stored as plain files, with a `notes.md` context
@@ -321,6 +321,9 @@ The UI and installer pick it up automatically. No code change is required.
 3. Run `npm run check:i18n`.
 
 The UI selects the language from the browser; users can always switch manually.
+The same check runs in `npm test`: it rejects missing or unknown keys, unknown
+`t()` keys, and raw user-facing literals in the web sources (including English
+copy returned by shared libraries).
 
 ## Current limits
 
