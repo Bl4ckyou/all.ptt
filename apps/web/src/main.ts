@@ -333,8 +333,9 @@ async function revealPathAction(target: string): Promise<void> {
 async function getBackendSettingsAction(
   backendId: string,
   locale?: string,
+  translate?: boolean,
 ): Promise<BackendSettingsInfo> {
-  return getBackendSettings(backendId, locale);
+  return getBackendSettings(backendId, locale, translate);
 }
 
 async function getModelConfigAction(path: string): Promise<ModelConfigInfo | null> {
@@ -348,9 +349,8 @@ async function getModelInfoAction(path: string): Promise<GgufModelInfo | null> {
 async function saveModelConfigAction(
   path: string,
   settings: Record<string, SettingValue>,
-  extraArgs: string,
 ): Promise<void> {
-  await saveModelConfig(path, settings, extraArgs);
+  await saveModelConfig(path, settings);
 }
 
 function openBackendConsole(providerId?: string): void {

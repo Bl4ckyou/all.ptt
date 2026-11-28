@@ -4,7 +4,6 @@ import type { SettingValue } from './types.js';
 
 export interface ModelConfig {
   settings: Record<string, SettingValue>;
-  extraArgs: string;
   updatedAt: string;
 }
 

@@ -148,10 +148,11 @@ export async function revealPath(target: string): Promise<void> {
 export async function getBackendSettings(
   backendId: string,
   locale = 'en',
+  translate = true,
 ): Promise<BackendSettingsInfo> {
-  const response = await fetch(
-    `/api/backends/settings?backendId=${encodeURIComponent(backendId)}&locale=${encodeURIComponent(locale)}`,
-  );
+  const params = new URLSearchParams({ backendId, locale });
+  if (!translate) params.set('translate', '0');
+  const response = await fetch(`/api/backends/settings?${params.toString()}`);
   if (!response.ok) throw new Error('failed to load settings');
   return (await response.json()) as BackendSettingsInfo;
 }
@@ -173,12 +174,11 @@ export async function getModelInfo(path: string): Promise<GgufModelInfo | null> 
 export async function saveModelConfig(
   path: string,
   settings: Record<string, SettingValue>,
-  extraArgs: string,
 ): Promise<void> {
   const response = await fetch('/api/models/config', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ path, settings, extraArgs }),
+    body: JSON.stringify({ path, settings }),
   });
   if (!response.ok) throw new Error('failed to save model config');
 }

@@ -13,6 +13,7 @@ import {
   selectAsset,
   toAssets,
   type BackendEntry,
+  type ResolvedSettingWithFlag,
 } from '@ptt/backends';
 import { OpenAICompatibleProvider } from '@ptt/providers';
 import type { AppContext } from '../context.js';
@@ -146,20 +147,23 @@ export function backendSettingsRoute(context: AppContext): Handler {
       effective.catalog,
     );
 
-    const entries = settings.map(({ flag: _flag, invert: _invert, ...rest }) => rest);
+    type Entry = Omit<ResolvedSettingWithFlag, 'invert'> & { descriptionLocale?: string };
+    const entries: Entry[] = settings.map(({ invert: _invert, ...rest }) => rest);
     const locale = url.searchParams.get('locale') ?? 'en';
+    const translate = url.searchParams.get('translate') !== '0';
 
-    // Only descriptions are machine-translated: flag labels stay technical.
+    // Only descriptions are machine-translated: flag names stay technical and
+    // the English source is kept for search.
     const dynamic = entries.filter(
       (entry) => !entry.descriptionKey && entry.description,
     );
 
     const sourceTexts = dynamic.map((entry) => entry.description as string);
 
-    if (dynamic.length > 0) {
+    if (translate && dynamic.length > 0) {
       const translated = await context.translation.translate(sourceTexts, locale);
       dynamic.forEach((entry, index) => {
-        entry.description = translated[index];
+        entry.descriptionLocale = translated[index];
       });
     }
 
@@ -303,7 +307,6 @@ export function launchBackendRoute(context: AppContext): Handler {
             effective.backend,
             effective.catalog,
             config?.settings ?? {},
-            config?.extraArgs ?? '',
             availableFlags,
           )
         : [];
@@ -328,7 +331,6 @@ export function launchBackendRoute(context: AppContext): Handler {
         backendId: run.backendId,
         port: run.port,
         modelPath: run.modelPath,
-        extraArgs,
       });
     } catch (error) {
       sendJson(res, 500, {

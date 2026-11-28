@@ -45,14 +45,14 @@ export interface Actions {
   openNotes(): void;
   scanModels(): Promise<void>;
   revealPath(target: string): Promise<void>;
-  getBackendSettings(backendId: string, locale?: string): Promise<BackendSettingsInfo>;
+  getBackendSettings(
+    backendId: string,
+    locale?: string,
+    translate?: boolean,
+  ): Promise<BackendSettingsInfo>;
   getModelConfig(path: string): Promise<ModelConfigInfo | null>;
   getModelInfo(path: string): Promise<GgufModelInfo | null>;
-  saveModelConfig(
-    path: string,
-    settings: Record<string, SettingValue>,
-    extraArgs: string,
-  ): Promise<void>;
+  saveModelConfig(path: string, settings: Record<string, SettingValue>): Promise<void>;
   launchModel(model: LocalModelInfo, backendId: string): Promise<void>;
   stopBackend(providerId: string): Promise<void>;
   openBackendConsole(providerId?: string): void;

@@ -77,7 +77,6 @@ export type { GgufCategory, GgufClassification, GgufSignature } from './gguf.js'
 export {
   buildSettingArgs,
   discoverFlags,
-  parseExtraArgs,
   parseLongFlags,
   resolveSettings,
 } from './settings.js';

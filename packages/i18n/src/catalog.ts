@@ -22,16 +22,26 @@ export class Translator {
     this.bundles.set(locale, bundle);
   }
 
+  private format(locale: string, key: string, args?: Record<string, FluentVariable>): string | null {
+    const bundle = this.bundles.get(locale);
+    const message = bundle?.getMessage(key);
+    if (!bundle || !message?.value) return null;
+
+    const errors: Error[] = [];
+    const formatted = bundle.formatPattern(message.value, args, errors);
+    return errors.length === 0 ? formatted : null;
+  }
+
   t(key: string, args?: Record<string, FluentVariable>): string {
     for (const locale of [this.locale, this.defaultLocale]) {
-      const bundle = this.bundles.get(locale);
-      const message = bundle?.getMessage(key);
-      if (!bundle || !message?.value) continue;
-
-      const errors: Error[] = [];
-      const formatted = bundle.formatPattern(message.value, args, errors);
-      if (errors.length === 0) return formatted;
+      const formatted = this.format(locale, key, args);
+      if (formatted !== null) return formatted;
     }
     return key;
+  }
+
+  /** Reference-locale text, useful for searches that accept English too. */
+  tDefault(key: string, args?: Record<string, FluentVariable>): string {
+    return this.format(this.defaultLocale, key, args) ?? this.t(key, args);
   }
 }

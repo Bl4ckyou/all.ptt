@@ -136,23 +136,11 @@ export async function resolveSettings(
   return { settings, probed: discovered !== null, ignored };
 }
 
-export function parseExtraArgs(input: string): string[] {
-  const tokens: string[] = [];
-  const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(input)) !== null) {
-    tokens.push(match[1] ?? match[2] ?? match[3] ?? '');
-  }
-  return tokens;
-}
-
 // Translate semantic settings back into real backend arguments.
 export function buildSettingArgs(
   backend: BackendEntry,
   catalog: SettingsCatalog,
   values: Record<string, SettingValue>,
-  extraArgs = '',
   available: Set<string> | null = null,
 ): string[] {
   const args: string[] = [];
@@ -228,5 +216,5 @@ export function buildSettingArgs(
     if (group.flag && parts.length > 0) args.push(group.flag, parts.join(','));
   }
 
-  return [...args, ...parseExtraArgs(extraArgs)];
+  return args;
 }

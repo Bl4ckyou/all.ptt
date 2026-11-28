@@ -35,3 +35,7 @@ export async function loadI18n(locale: string, defaultLocale: string): Promise<v
 export function t(key: string, args?: Record<string, string | number>): string {
   return translator?.t(key, args) ?? key;
 }
+
+export function tDefault(key: string, args?: Record<string, string | number>): string {
+  return translator?.tDefault(key, args) ?? key;
+}

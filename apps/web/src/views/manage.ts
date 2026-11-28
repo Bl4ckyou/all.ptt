@@ -8,7 +8,7 @@ import {
 import type { Actions } from '../actions.js';
 import { openAddBackendModal } from './add-backend-modal.js';
 import { el, option } from '../dom.js';
-import { currentLocale, t } from '../i18n.js';
+import { currentLocale, t, tDefault } from '../i18n.js';
 import { icon, type IconName } from '../icons.js';
 import { draftCategory, draftMatchScore, mmprojMatchScore } from '../matching.js';
 import { state } from '../state.js';
@@ -76,7 +76,6 @@ export function createManage(actions: Actions): Manage {
   let configSettings: ResolvedSettingInfo[] = [];
   let configCoverage: { translated: number; total: number } | null = null;
   let configValues: Record<string, SettingValue> = {};
-  let configExtra = '';
   let configInfo: GgufModelInfo | null = null;
   let configSpecTypes: Record<string, string> = {};
   let configAvailableSpecTypes = new Set<string>();
@@ -84,16 +83,15 @@ export function createManage(actions: Actions): Manage {
   let configPins = new Set<string>();
   let configRows = new Map<string, { setting: ResolvedSettingInfo; element: HTMLElement }>();
   let configSections: HTMLElement[] = [];
-  let rawSearch = '';
-  const rawElements = new Set<HTMLElement>();
-  let configAdvanced: HTMLDetailsElement | null = null;
+  let configSearch = '';
+  let configTab: 'core' | 'binary' = 'core';
+  let translateDescriptions = localStorage.getItem('ptt.translate-descriptions') !== '0';
   let configSaving = false;
   let configError: string | null = null;
   let configNode: HTMLElement | null = null;
   let settingsHost: HTMLElement | null = null;
   let estimateEl: HTMLElement | null = null;
   let backendSelectEl: HTMLSelectElement | null = null;
-  let extraInputEl: HTMLInputElement | null = null;
   let saveButtonEl: HTMLButtonElement | null = null;
 
   function button(
@@ -610,19 +608,41 @@ export function createManage(actions: Actions): Manage {
     );
   }
 
-  function settingRow(setting: ResolvedSettingInfo): HTMLElement {
-    return el('div', { class: `setting-row${setting.type === 'path' ? ' path-row' : ''}` }, [
-      el('div', { class: 'setting-info' }, [
-        el('div', { class: 'setting-title-row' }, [
+  function settingRow(
+    setting: ResolvedSettingInfo,
+    mode: 'core' | 'binary' | 'result' = 'core',
+  ): HTMLElement {
+    const binary = !setting.descriptionKey;
+    const title: Node[] = binary
+      ? [
+          el('code', { class: 'setting-flag', text: setting.flag ?? `--${setting.id}` }),
+          ...(setting.label ? [el('span', { class: 'setting-label muted', text: setting.label })] : []),
+          pinButton(setting),
+        ]
+      : [
           el('span', {
             class: 'setting-name',
             text: setting.label ?? t(`setting-${setting.id}`),
           }),
-          ...(setting.descriptionKey ? [] : [pinButton(setting)]),
-        ]),
+          ...(setting.flag ? [el('code', { class: 'setting-flag', text: setting.flag })] : []),
+        ];
+    if (mode === 'result') {
+      title.push(
+        el('span', {
+          class: `setting-kind ${binary ? 'binary' : 'core'}`,
+          text: t(binary ? 'manage-result-binary' : 'manage-result-core'),
+        }),
+      );
+    }
+
+    return el('div', { class: `setting-row${setting.type === 'path' ? ' path-row' : ''}` }, [
+      el('div', { class: 'setting-info' }, [
+        el('div', { class: 'setting-title-row' }, title),
         el('span', {
           class: 'setting-desc muted',
-          text: setting.descriptionKey ? t(setting.descriptionKey) : (setting.description ?? ''),
+          text: setting.descriptionKey
+            ? t(setting.descriptionKey)
+            : (setting.descriptionLocale || setting.description || ''),
         }),
       ]),
       settingControl(setting),
@@ -666,7 +686,10 @@ export function createManage(actions: Actions): Manage {
     );
   }
 
-  function renderGroup(settings: ResolvedSettingInfo[]): HTMLElement {
+  function renderGroup(
+    settings: ResolvedSettingInfo[],
+    mode: 'core' | 'binary' | 'result' = 'core',
+  ): HTMLElement {
     const wrapper = el('div', { class: 'setting-groups' });
     for (const [category, items] of categoryGroups(settings)) {
       const section = el('section', { class: 'setting-group' });
@@ -674,7 +697,7 @@ export function createManage(actions: Actions): Manage {
 
       const list = el('div', { class: 'setting-list' });
       for (const item of items) {
-        const row = settingRow(item);
+        const row = settingRow(item, mode);
         configRows.set(item.id, { setting: item, element: row });
         list.append(row);
       }
@@ -692,7 +715,7 @@ export function createManage(actions: Actions): Manage {
     section.append(el('h4', { class: 'setting-group-title', text: t('manage-pinned') }));
     const list = el('div', { class: 'setting-list' });
     for (const item of settings) {
-      const row = settingRow(item);
+      const row = settingRow(item, 'binary');
       configRows.set(item.id, { setting: item, element: row });
       list.append(row);
     }
@@ -724,22 +747,28 @@ export function createManage(actions: Actions): Manage {
   }
 
   function refreshSettingsVisibility(): void {
-    const query = rawSearch.trim().toLowerCase();
     for (const { setting, element } of configRows.values()) {
-      const haystack = `${setting.id} ${setting.label ?? ''} ${setting.description ?? ''}`.toLowerCase();
-      const matches = query === '' || !rawElements.has(element) || haystack.includes(query);
-      element.hidden = !dependsOnSatisfied(setting, configValues) || !matches;
+      element.hidden = !dependsOnSatisfied(setting, configValues);
     }
 
     for (const section of configSections) {
       const rows = [...section.querySelectorAll<HTMLElement>('.setting-row')];
       section.hidden = rows.length > 0 && rows.every((row) => row.hidden);
     }
+  }
 
-    if (configAdvanced) {
-      const rows = [...configAdvanced.querySelectorAll<HTMLElement>('.setting-row')];
-      configAdvanced.hidden = rows.length === 0 || rows.every((row) => row.hidden);
+  function settingSearchText(setting: ResolvedSettingInfo): string {
+    const parts = [
+      setting.id,
+      setting.flag ?? '',
+      setting.label ?? '',
+      setting.description ?? '',
+    ];
+    if (setting.descriptionKey) {
+      parts.push(t(setting.descriptionKey), tDefault(setting.descriptionKey));
     }
+    if (setting.descriptionLocale) parts.push(setting.descriptionLocale);
+    return parts.join(' ').toLowerCase();
   }
 
   function setSelectValue(id: string, value: string): void {
@@ -752,48 +781,7 @@ export function createManage(actions: Actions): Manage {
     select.value = value;
   }
 
-  function renderSettings(): void {
-    if (!settingsHost) return;
-    settingsHost.replaceChildren();
-    configRows = new Map();
-    configSections = [];
-    rawElements.clear();
-    configAdvanced = null;
-
-    if (configError) {
-      settingsHost.append(el('p', { class: 'error' }, [icon('x'), t(configError)]));
-    } else if (configSettings.length === 0) {
-      settingsHost.append(el('p', { class: 'manage-line muted', text: t('manage-config-none') }));
-    } else {
-      const basic = configSettings.filter((setting) => !setting.advanced);
-      const advanced = configSettings.filter((setting) => setting.advanced);
-      const pinned = advanced.filter(
-        (setting) => !setting.descriptionKey && configPins.has(setting.id),
-      );
-      const rest = advanced.filter((setting) => !pinned.includes(setting));
-
-      if (pinned.length > 0) settingsHost.append(pinnedGroup(pinned));
-      if (basic.length > 0) settingsHost.append(renderGroup(basic));
-      if (rest.length > 0) {
-        const curated = rest.filter((setting) => setting.descriptionKey);
-        const raw = rest.filter((setting) => !setting.descriptionKey);
-        const body = el('div', {});
-        if (curated.length > 0) body.append(renderGroup(curated));
-        if (raw.length > 0) {
-          const groups = renderGroup(raw);
-          for (const row of groups.querySelectorAll<HTMLElement>('.setting-row')) {
-            rawElements.add(row);
-          }
-          const searchInput = el('input', {
-            class: 'control',
-            attrs: { type: 'search', placeholder: t('manage-raw-search') },
-            on: {
-              input: () => {
-                rawSearch = searchInput.value;
-                refreshSettingsVisibility();
-              },
-            },
-          });
+  function plamoPanel(): HTMLElement {
           const statusBadge = el('span', {
             class: 'translation-badge',
             text: t('manage-translate-off'),
@@ -818,21 +806,15 @@ export function createManage(actions: Actions): Manage {
                 void actions
                   .getBackendSettings(configBackend, currentLocale())
                   .then((info) => {
-                    let changed = false;
                     for (const fresh of info.settings) {
                       const row = configRows.get(fresh.id);
                       if (!row || fresh.descriptionKey) continue;
-                      const name = row.element.querySelector('.setting-name');
                       const desc = row.element.querySelector('.setting-desc');
-                      if (name && fresh.label && name.textContent !== fresh.label) {
-                        name.textContent = fresh.label;
-                        row.setting.label = fresh.label;
-                        changed = true;
-                      }
-                      if (desc && fresh.description && desc.textContent !== fresh.description) {
-                        desc.textContent = fresh.description;
+                      const text = fresh.descriptionLocale || fresh.description || '';
+                      if (desc && text && desc.textContent !== text) {
+                        desc.textContent = text;
+                        row.setting.descriptionLocale = fresh.descriptionLocale;
                         row.setting.description = fresh.description;
-                        changed = true;
                       }
                     }
                     configCoverage = info.translation ?? null;
@@ -1104,30 +1086,104 @@ export function createManage(actions: Actions): Manage {
           }
 
           void actions.translationStatus().then(renderTranslationStatus);
+    return panel;
+  }
 
-          body.append(
-            el('details', { class: 'advanced raw-options' }, [
-              el('summary', { class: 'advanced-summary' }, [
-                icon('manage', 'icon small'),
-                t('manage-raw-options'),
-              ]),
-              panel,
-              el('div', { class: 'raw-search' }, [searchInput]),
-              groups,
-            ]),
+  function translationBar(): HTMLElement {
+    const toggle = el('input', {
+      attrs: { type: 'checkbox' },
+      on: {
+        change: (event) => {
+          translateDescriptions = (event.target as HTMLInputElement).checked;
+          localStorage.setItem(
+            'ptt.translate-descriptions',
+            translateDescriptions ? '1' : '0',
           );
-        }
+          void loadConfigBody();
+        },
+      },
+    });
+    if (translateDescriptions) toggle.checked = true;
 
-        configAdvanced = el('details', { class: 'advanced' }, [
-          el('summary', { class: 'advanced-summary' }, [
-            icon('manage', 'icon small'),
-            t('manage-advanced'),
-          ]),
-          body,
-        ]);
-        settingsHost.append(configAdvanced);
+    return el('div', { class: 'plamo-bar' }, [
+      el('label', { class: 'plamo-toggle' }, [
+        toggle,
+        el('span', { text: t('manage-translate-descriptions') }),
+      ]),
+      el('details', { class: 'plamo-setup' }, [
+        el('summary', { class: 'plamo-summary', text: t('manage-translate-setup') }),
+        plamoPanel(),
+      ]),
+    ]);
+  }
+
+  function resultList(settings: ResolvedSettingInfo[]): HTMLElement {
+    const wrapper = el('div', { class: 'setting-groups' });
+    const section = el('section', { class: 'setting-group' });
+    section.append(
+      el('h4', { class: 'setting-group-title', text: t('manage-search-results') }),
+    );
+    const list = el('div', { class: 'setting-list' });
+    for (const item of settings) {
+      const row = settingRow(item, 'result');
+      configRows.set(item.id, { setting: item, element: row });
+      list.append(row);
+    }
+    section.append(list);
+    wrapper.append(section);
+    configSections.push(section);
+    return wrapper;
+  }
+
+  function renderSettings(): void {
+    if (!settingsHost) return;
+    settingsHost.replaceChildren();
+    configRows = new Map();
+    configSections = [];
+
+    if (configError) {
+      settingsHost.append(el('p', { class: 'error' }, [icon('x'), t(configError)]));
+    } else if (configSettings.length === 0) {
+      settingsHost.append(el('p', { class: 'manage-line muted', text: t('manage-config-none') }));
+    } else {
+      const query = configSearch.trim().toLowerCase();
+      if (query) {
+        const matches = configSettings
+          .filter((setting) => settingSearchText(setting).includes(query))
+          .sort((a, b) => {
+            const pinned =
+              Number(configPins.has(b.id)) - Number(configPins.has(a.id));
+            if (pinned !== 0) return pinned;
+            const core =
+              Number(Boolean(b.descriptionKey)) - Number(Boolean(a.descriptionKey));
+            if (core !== 0) return core;
+            return (a.flag ?? a.id).localeCompare(b.flag ?? b.id);
+          });
+        if (matches.length === 0) {
+          settingsHost.append(
+            el('p', { class: 'manage-empty', text: t('manage-search-empty') }),
+          );
+        } else {
+          settingsHost.append(resultList(matches));
+        }
+      } else {
+        const core = configSettings.filter((setting) => setting.descriptionKey);
+        const binary = configSettings.filter((setting) => !setting.descriptionKey);
+        const pinned = binary.filter((setting) => configPins.has(setting.id));
+        const rest = binary.filter((setting) => !configPins.has(setting.id));
+
+        if (configTab === 'core') {
+          if (core.length > 0) settingsHost.append(renderGroup(core, 'core'));
+          else settingsHost.append(
+            el('p', { class: 'manage-line muted', text: t('manage-config-none') }),
+          );
+        } else {
+          settingsHost.append(translationBar());
+          if (pinned.length > 0) settingsHost.append(pinnedGroup(pinned));
+          if (rest.length > 0) settingsHost.append(renderGroup(rest, 'binary'));
+          if (configIgnored.length > 0) settingsHost.append(diagnosticsBlock());
+        }
       }
-      if (configIgnored.length > 0) settingsHost.append(diagnosticsBlock());
     }
 
     refreshSettingsVisibility();
@@ -1162,7 +1218,7 @@ export function createManage(actions: Actions): Manage {
 
     try {
       const [settingsInfo, config, info] = await Promise.all([
-        actions.getBackendSettings(configBackend, currentLocale()),
+        actions.getBackendSettings(configBackend, currentLocale(), translateDescriptions),
         actions.getModelConfig(model.path),
         actions.getModelInfo(model.path),
       ]);
@@ -1173,7 +1229,6 @@ export function createManage(actions: Actions): Manage {
       // Optional auxiliary files (mmproj, draft, …) stay empty unless the user
       // picks one: nothing implicit is ever passed to the backend.
       configValues = defaultValues(configSettings, config?.settings ?? {});
-      configExtra = config?.extraArgs ?? '';
       configInfo = info;
 
       const availableSpecTypes = new Set<string>();
@@ -1195,7 +1250,6 @@ export function createManage(actions: Actions): Manage {
       configError = 'error-config';
     }
 
-    if (extraInputEl) extraInputEl.value = configExtra;
     settingsHost?.classList.remove('loading');
     renderSettings();
     updateEstimate();
@@ -1208,7 +1262,6 @@ export function createManage(actions: Actions): Manage {
     settingsHost = null;
     estimateEl = null;
     backendSelectEl = null;
-    extraInputEl = null;
     saveButtonEl = null;
 
     if (node) {
@@ -1235,22 +1288,53 @@ export function createManage(actions: Actions): Manage {
       installedBackends().map((backend) => option(backend.id, backend.label, backend.id === configBackend)),
     );
 
-    extraInputEl = el('input', {
+    saveButtonEl = button('check', t('manage-config-save'), () => void saveConfig());
+
+    const searchInput = el('input', {
       class: 'control',
-      value: configExtra,
-      attrs: { type: 'text', placeholder: t('manage-config-extra-hint') },
+      value: configSearch,
+      attrs: { type: 'search', placeholder: t('manage-options-search') },
       on: {
-        input: (event) => {
-          configExtra = (event.target as HTMLInputElement).value;
+        input: () => {
+          configSearch = searchInput.value;
+          renderSettings();
         },
       },
     });
 
-    saveButtonEl = button('check', t('manage-config-save'), () => void saveConfig());
+    const tabButtons = new Map<'core' | 'binary', HTMLButtonElement>();
+    const tabs = el('div', { class: 'segmented setting-tabs' });
+    const syncTabs = (): void => {
+      for (const [tab, buttonEl] of tabButtons) {
+        buttonEl.className = `segmented-option${configTab === tab ? ' active' : ''}`;
+      }
+    };
+    for (const tab of ['core', 'binary'] as const) {
+      const buttonEl = el('button', {
+        class: 'segmented-option',
+        attrs: { type: 'button' },
+        text: t(tab === 'core' ? 'manage-tab-core' : 'manage-tab-binary'),
+        on: {
+          click: () => {
+            configTab = tab;
+            configSearch = '';
+            searchInput.value = '';
+            syncTabs();
+            renderSettings();
+          },
+        },
+      });
+      tabButtons.set(tab, buttonEl);
+      tabs.append(buttonEl);
+    }
+    syncTabs();
 
     const modal = el(
       'div',
-      { class: 'modal', on: { click: (event) => event.stopPropagation() } },
+      {
+        class: 'modal config-modal',
+        on: { click: (event) => event.stopPropagation() },
+      },
       [
         el('div', { class: 'modal-head' }, [
           el('div', { class: 'modal-heading' }, [
@@ -1263,15 +1347,15 @@ export function createManage(actions: Actions): Manage {
           iconButton('x', t('manage-config-cancel'), closeConfig),
         ]),
         estimateEl,
-        el('label', { class: 'field' }, [
+        el('label', { class: 'field config-backend' }, [
           el('span', { class: 'field-label' }, [icon('server', 'icon small'), t('manage-launch-with')]),
           backendSelectEl,
         ]),
-        settingsHost,
-        el('label', { class: 'field' }, [
-          el('span', { class: 'field-label' }, [icon('manage', 'icon small'), t('manage-config-extra')]),
-          extraInputEl,
+        el('div', { class: 'settings-toolbar' }, [
+          el('div', { class: 'search config-search' }, [icon('search'), searchInput]),
+          tabs,
         ]),
+        settingsHost,
         el('div', { class: 'modal-foot' }, [
           button('x', t('manage-config-cancel'), closeConfig),
           saveButtonEl,
@@ -1288,7 +1372,8 @@ export function createManage(actions: Actions): Manage {
     configBackend = launchBackend ?? installedBackends()[0]?.id ?? null;
     configSettings = [];
     configValues = {};
-    configExtra = '';
+    configSearch = '';
+    configTab = 'core';
     configInfo = null;
     configSpecTypes = {};
     configAvailableSpecTypes = new Set<string>();
@@ -1307,7 +1392,7 @@ export function createManage(actions: Actions): Manage {
     saveButtonEl?.replaceChildren(icon('sparkles'), t('status-loading'));
 
     try {
-      await actions.saveModelConfig(path, configValues, configExtra);
+      await actions.saveModelConfig(path, configValues);
       closeConfig();
     } catch {
       configError = 'error-config';

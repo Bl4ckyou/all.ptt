@@ -31,7 +31,6 @@ describe('model configs', () => {
 
     const record = await writeModelConfig(root, path, {
       settings: { contextSize: 4096 },
-      extraArgs: '--threads 8',
     });
 
     expect(record.updatedAt).toEqual(expect.any(String));
@@ -41,8 +40,8 @@ describe('model configs', () => {
 
   it('preserves other models when writing a config', async () => {
     const root = await workspace();
-    await writeModelConfig(root, '/models/a.gguf', { settings: {}, extraArgs: '' });
-    await writeModelConfig(root, '/models/b.gguf', { settings: {}, extraArgs: '--ctx 2048' });
+    await writeModelConfig(root, '/models/a.gguf', { settings: {} });
+    await writeModelConfig(root, '/models/b.gguf', { settings: {} });
 
     const configs = await readModelConfigs(root);
     expect(Object.keys(configs).sort()).toEqual(['/models/a.gguf', '/models/b.gguf']);
@@ -55,14 +54,14 @@ describe('model configs', () => {
     await writeFile(file, '{ corrupt');
 
     await expect(
-      writeModelConfig(root, '/models/a.gguf', { settings: {}, extraArgs: '' }),
+      writeModelConfig(root, '/models/a.gguf', { settings: {} }),
     ).rejects.toThrow();
     await expect(readFile(file, 'utf8')).resolves.toBe('{ corrupt');
   });
 
   it('leaves no temporary file behind', async () => {
     const root = await workspace();
-    await writeModelConfig(root, '/models/a.gguf', { settings: {}, extraArgs: '' });
+    await writeModelConfig(root, '/models/a.gguf', { settings: {} });
     const entries = await readdir(join(root, '.ptt'));
     expect(entries.filter((entry) => entry.endsWith('.tmp'))).toEqual([]);
   });

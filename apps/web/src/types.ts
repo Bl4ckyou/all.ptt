@@ -147,6 +147,8 @@ export interface ResolvedSettingInfo {
   descriptionKey?: string;
   label?: string;
   description?: string;
+  descriptionLocale?: string;
+  flag?: string;
   advanced?: boolean;
   platforms?: string[];
   fileKind?: 'model' | 'mmproj' | 'mtp';
@@ -156,7 +158,6 @@ export interface ResolvedSettingInfo {
 
 export interface ModelConfigInfo {
   settings: Record<string, SettingValue>;
-  extraArgs: string;
   updatedAt?: string;
 }
 

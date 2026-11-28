@@ -320,8 +320,21 @@ export interface HelpSettings {
 export function buildHelpSettings(backend: BackendEntry, options: HelpOption[]): HelpSettings {
   const known = new Set<string>();
   for (const mapping of Object.values(backend.settings ?? {})) {
-    const flag = typeof mapping === 'string' ? mapping : mapping.flag;
-    if (flag) known.add(flag);
+    if (typeof mapping === 'string') {
+      known.add(mapping);
+      continue;
+    }
+    for (const flag of [
+      mapping.flag,
+      mapping.offFlag,
+      ...(mapping.variants ?? []).flatMap((variant) => [
+        variant.flag,
+        variant.offFlag,
+        ...(variant.detect ?? []),
+      ]),
+    ]) {
+      if (flag) known.add(flag);
+    }
   }
 
   const settings: Record<string, SettingMapping> = {};

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadManifest } from './manifest.js';
-import {
-  buildSettingArgs,
-  parseExtraArgs,
-  parseLongFlags,
-  resolveSettingMapping,
-} from './settings.js';
+import { buildSettingArgs, parseLongFlags, resolveSettingMapping } from './settings.js';
 import type { BackendEntry, SettingsCatalog } from './types.js';
 
 const manifest = loadManifest();
@@ -30,12 +25,6 @@ describe('parseLongFlags', () => {
   });
 });
 
-describe('parseExtraArgs', () => {
-  it('splits arguments and keeps quoted values together', () => {
-    expect(parseExtraArgs('--foo "bar baz" --qux')).toEqual(['--foo', 'bar baz', '--qux']);
-  });
-});
-
 describe('buildSettingArgs', () => {
   it('maps the curated core to llama.cpp flags', () => {
     const args = buildSettingArgs(
@@ -47,7 +36,6 @@ describe('buildSettingArgs', () => {
         'flash-attention': 'on',
         parallel: 2,
       },
-      '--foo',
     );
     expect(args).toEqual([
       '--ctx-size',
@@ -58,7 +46,6 @@ describe('buildSettingArgs', () => {
       '2',
       '--flash-attn',
       'on',
-      '--foo',
     ]);
   });
 
@@ -73,13 +60,13 @@ describe('buildSettingArgs', () => {
   it('maps the Jinja toggle through the variant each backend advertises', () => {
     const llama = manifest.backends['llama-cpp'];
     const both = new Set(['--jinja', '--no-jinja']);
-    expect(buildSettingArgs(llama, manifest.settings, { jinja: true }, '', both)).toEqual(['--jinja']);
-    expect(buildSettingArgs(llama, manifest.settings, { jinja: false }, '', both)).toEqual(['--no-jinja']);
+    expect(buildSettingArgs(llama, manifest.settings, { jinja: true }, both)).toEqual(['--jinja']);
+    expect(buildSettingArgs(llama, manifest.settings, { jinja: false }, both)).toEqual(['--no-jinja']);
 
     const ik = manifest.backends['ik-llama-cpp'];
     const onlyOn = new Set(['--jinja']);
-    expect(buildSettingArgs(ik, manifest.settings, { jinja: true }, '', onlyOn)).toEqual(['--jinja']);
-    expect(buildSettingArgs(ik, manifest.settings, { jinja: false }, '', onlyOn)).toEqual([]);
+    expect(buildSettingArgs(ik, manifest.settings, { jinja: true }, onlyOn)).toEqual(['--jinja']);
+    expect(buildSettingArgs(ik, manifest.settings, { jinja: false }, onlyOn)).toEqual([]);
   });
 
   it('skips mappings the backend does not advertise', () => {
@@ -88,7 +75,6 @@ describe('buildSettingArgs', () => {
       llama,
       manifest.settings,
       { 'context-size': 4096, 'gpu-layers': 10, jinja: true },
-      '',
       new Set(['--ctx-size', '--jinja']),
     );
     expect(args).toEqual(['--ctx-size', '4096', '--jinja']);

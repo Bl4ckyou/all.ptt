@@ -24,7 +24,6 @@ export function modelConfigRoute(context: AppContext): Handler {
 interface SaveConfigBody {
   path?: string;
   settings?: Record<string, SettingValue>;
-  extraArgs?: string;
 }
 
 function sanitizeSettings(input: Record<string, SettingValue>): Record<string, SettingValue> {
@@ -49,7 +48,6 @@ export function saveModelConfigRoute(context: AppContext): Handler {
 
     const config = await writeModelConfig(context.root, body.path, {
       settings: sanitizeSettings(body.settings),
-      extraArgs: body.extraArgs ?? '',
     });
     sendJson(res, 200, { config });
   };
