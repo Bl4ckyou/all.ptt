@@ -339,7 +339,6 @@ export function buildHelpSettings(backend: BackendEntry, options: HelpOption[]):
 
   const settings: Record<string, SettingMapping> = {};
   const catalog: SettingsCatalog = {};
-  const advanced = Object.keys(backend.settings ?? {}).length > 0;
 
   for (const option of options) {
     if (SKIP.has(option.id) || PRESET.test(option.id) || SERVER_ONLY.test(option.id)) continue;
@@ -351,7 +350,6 @@ export function buildHelpSettings(backend: BackendEntry, options: HelpOption[]):
     const definition: SettingDefinition = {
       type: option.kind,
       category: categoryOf(option.id),
-      advanced,
       label: LABELS[option.id] ?? humanize(option.id),
       description: option.description || option.flag,
     };

@@ -78,7 +78,6 @@
         "q5_1"
       ],
       "default": "f16",
-      "advanced": true,
       "descriptionKey": "setting-cache-type-k-desc"
     },
     "cache-type-v": {
@@ -97,7 +96,6 @@
         "q5_1"
       ],
       "default": "f16",
-      "advanced": true,
       "descriptionKey": "setting-cache-type-v-desc"
     },
     "temperature": {
@@ -139,7 +137,6 @@
       "type": "boolean",
       "category": "multimodal",
       "default": true,
-      "advanced": true,
       "descriptionKey": "setting-mmproj-offload-desc"
     },
     "spec-type": {

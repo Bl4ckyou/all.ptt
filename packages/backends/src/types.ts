@@ -47,7 +47,6 @@ export interface SettingDefinition {
   descriptionKey?: string;
   label?: string;
   description?: string;
-  advanced?: boolean;
   platforms?: string[];
   fileKind?: FileKind;
   dependsOn?: SettingDependency;

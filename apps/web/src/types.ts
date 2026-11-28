@@ -149,7 +149,6 @@ export interface ResolvedSettingInfo {
   description?: string;
   descriptionLocale?: string;
   flag?: string;
-  advanced?: boolean;
   platforms?: string[];
   fileKind?: 'model' | 'mmproj' | 'mtp';
   dependsOn?: { setting: string; values?: string[]; includes?: string };
