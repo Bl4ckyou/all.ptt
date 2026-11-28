@@ -20,7 +20,7 @@ export interface SelectionRule {
   runtime?: string;
 }
 
-export type SettingType = 'number' | 'boolean' | 'string' | 'enum' | 'path';
+export type SettingType = 'number' | 'boolean' | 'string' | 'enum' | 'path' | 'list';
 export type SettingCategory =
   | 'model'
   | 'performance'
@@ -29,7 +29,7 @@ export type SettingCategory =
   | 'sampling'
   | 'speculative'
   | 'multimodal';
-export type FileKind = 'model' | 'mmproj' | 'mtp';
+export type FileKind = 'model' | 'mmproj' | 'mtp' | 'file';
 
 export interface SettingDependency {
   setting: string;
@@ -57,6 +57,8 @@ export type SettingsCatalog = Record<string, SettingDefinition>;
 export interface SettingMappingObject {
   flag?: string;
   offFlag?: string;
+  env?: string;
+  style?: 'separate' | 'equals' | 'colon';
   invert?: boolean;
   default?: string | number | boolean;
   choices?: string[];
@@ -72,6 +74,8 @@ export interface SettingVariant {
   detect?: string[];
   flag?: string;
   offFlag?: string;
+  env?: string;
+  style?: 'separate' | 'equals' | 'colon';
 }
 
 export type SettingMapping = string | SettingMappingObject;
@@ -88,6 +92,7 @@ export interface LocalBackend {
   baseArgs?: string[];
   health?: string;
   modelArg?: string;
+  env?: Record<string, string>;
 }
 
 export interface BackendEntry {

@@ -279,7 +279,7 @@ export function createManage(actions: Actions): Manage {
   interface FilePickerOptions {
     pool: LocalModelInfo[];
     current?: SettingValue;
-    fileKind?: 'model' | 'mmproj' | 'mtp';
+    fileKind?: 'model' | 'mmproj' | 'mtp' | 'file';
     specTypes?: Record<string, string>;
     excludePath?: string;
     placeholder?: string;
@@ -308,16 +308,18 @@ export function createManage(actions: Actions): Manage {
       other: 1,
     };
 
+    const generic = options.fileKind === 'file';
     const base = options.fileKind
       ? candidates
           .map((file) => ({
             file,
-            score:
-              options.fileKind === 'mmproj'
+            score: generic
+              ? 1
+              : options.fileKind === 'mmproj'
                 ? mmprojMatchScore(file, configModel)
                 : draftMatchScore(file, configModel),
           }))
-          .filter((entry) => entry.score > 0)
+          .filter((entry) => generic || entry.score > 0)
           .sort(
             (a, b) =>
               b.score - a.score ||
@@ -470,7 +472,9 @@ export function createManage(actions: Actions): Manage {
         ? state.auxiliary.filter((file) => file.kind === 'mmproj')
         : setting.fileKind === 'mtp'
           ? state.drafts.filter((file) => (file.category ?? 'other') === 'mtp')
-          : [...state.drafts, ...state.localModels];
+          : setting.fileKind === 'file'
+            ? [...state.drafts, ...state.localModels, ...state.auxiliary]
+            : [...state.drafts, ...state.localModels];
 
     return filePickerElement({
       pool,

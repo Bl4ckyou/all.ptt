@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadManifest } from './manifest.js';
-import { buildSettingArgs, parseLongFlags, resolveSettingMapping } from './settings.js';
+import { buildSettingArgs, buildSettings, parseLongFlags, resolveSettingMapping } from './settings.js';
 import type { BackendEntry, SettingsCatalog } from './types.js';
 
 const manifest = loadManifest();
@@ -114,6 +114,53 @@ describe('buildSettingArgs', () => {
       '/models/mmproj.gguf',
       '--no-mmproj-offload',
     ]);
+  });
+});
+
+describe('generic argument shapes', () => {
+  const catalog: SettingsCatalog = {
+    lora: { type: 'list', category: 'model' },
+    override: { type: 'list', category: 'performance' },
+    device: { type: 'string', category: 'gpu' },
+    threads: { type: 'number', category: 'cpu' },
+    visible: { type: 'string', category: 'gpu' },
+  };
+  const shaped = backend({
+    lora: { flag: '--lora' },
+    override: { flag: '--override-tensor', style: 'equals' },
+    device: { flag: '--device', style: 'colon' },
+    threads: { flag: '--threads', env: 'OMP_NUM_THREADS' },
+    visible: { env: 'CUDA_VISIBLE_DEVICES' },
+  });
+
+  it('repeats list values and formats key/value styles', () => {
+    expect(
+      buildSettingArgs(shaped, catalog, {
+        lora: 'a.gguf, b.gguf',
+        override: 'blk.0=CPU,blk.1=CPU',
+        device: 'cuda:0',
+      }),
+    ).toEqual([
+      '--lora',
+      'a.gguf',
+      '--lora',
+      'b.gguf',
+      '--override-tensor=blk.0=CPU',
+      '--override-tensor=blk.1=CPU',
+      '--device:cuda:0',
+    ]);
+  });
+
+  it('builds environment variables alongside arguments', () => {
+    expect(
+      buildSettings(shaped, catalog, {
+        threads: 4,
+        visible: '0,1',
+      }),
+    ).toEqual({
+      args: ['--threads', '4'],
+      env: { OMP_NUM_THREADS: '4', CUDA_VISIBLE_DEVICES: '0,1' },
+    });
   });
 });
 

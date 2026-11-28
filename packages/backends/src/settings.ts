@@ -136,14 +136,30 @@ export async function resolveSettings(
   return { settings, probed: discovered !== null, ignored };
 }
 
-// Translate semantic settings back into real backend arguments.
-export function buildSettingArgs(
+export interface BuiltSettings {
+  args: string[];
+  env: Record<string, string>;
+}
+
+function formatArg(
+  flag: string,
+  value: string,
+  style?: 'separate' | 'equals' | 'colon',
+): string[] {
+  if (style === 'equals') return [`${flag}=${value}`];
+  if (style === 'colon') return [`${flag}:${value}`];
+  return [flag, value];
+}
+
+// Translate semantic settings into backend arguments and environment variables.
+export function buildSettings(
   backend: BackendEntry,
   catalog: SettingsCatalog,
   values: Record<string, SettingValue>,
   available: Set<string> | null = null,
-): string[] {
+): BuiltSettings {
   const args: string[] = [];
+  const env: Record<string, string> = {};
   const composed = new Map<
     string,
     {
@@ -164,6 +180,14 @@ export function buildSettingArgs(
 
     const override = resolveSettingMapping(mapping, available);
     if (!override) continue;
+
+    if (override.env) {
+      if (definition.type === 'boolean') {
+        env[override.env] = value === true || value === 'true' ? '1' : '0';
+      } else if (value !== '' && value !== null) {
+        env[override.env] = String(value);
+      }
+    }
 
     if (override.compose) {
       const group = composed.get(override.compose) ?? {
@@ -201,7 +225,17 @@ export function buildSettingArgs(
     }
 
     if (value === '' || value === null || value === undefined) continue;
-    args.push(flag, String(value));
+
+    if (definition.type === 'list') {
+      const items = String(value)
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      for (const item of items) args.push(...formatArg(flag, item, override.style));
+      continue;
+    }
+
+    args.push(...formatArg(flag, String(value), override.style));
   }
 
   for (const group of composed.values()) {
@@ -216,5 +250,14 @@ export function buildSettingArgs(
     if (group.flag && parts.length > 0) args.push(group.flag, parts.join(','));
   }
 
-  return args;
+  return { args, env };
+}
+
+export function buildSettingArgs(
+  backend: BackendEntry,
+  catalog: SettingsCatalog,
+  values: Record<string, SettingValue>,
+  available: Set<string> | null = null,
+): string[] {
+  return buildSettings(backend, catalog, values, available).args;
 }

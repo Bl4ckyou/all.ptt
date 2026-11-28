@@ -317,8 +317,28 @@ Add an entry to `backends.json`:
 
 - source repository and asset selection rules
 - binary names to discover inside the archive
+- a launch template (`baseArgs`) with `{model}`, `{host}`, `{port}`,
+  `{alias}`, `{parallel}` and `{context}` placeholders, plus optional `env`
 - semantic setting mappings
 - suggested speculative types per draft category
+
+The setting schema stays generic across engines:
+
+- `type`: `number`, `boolean`, `string`, `enum`, `path`, `list`
+- `style`: `separate` (`--flag value`), `equals` (`--flag=value`) or
+  `colon` (`--flag:value`)
+- `env`: emit an environment variable instead of (or in addition to) a flag
+- `list`: comma-separated values emitted as repeated flags
+- `variants`: ordered `{ detect, flag, offFlag, env, style }` blocks so a
+  renamed capability keeps working
+- `compose`/`stage`/`key`: composed arguments such as
+  `--spec-type mtp:n_max=4`
+- `fileKind`: `model`, `mmproj`, `mtp`, or `file` for the generic picker
+
+Adding a backend therefore means adding data, not code. If a new engine needs
+a shape the schema cannot express, add a **generic** shape with tests and a
+synthetic backend; do not branch on a backend name. Temporary heuristics are
+marked `// FALLBACK:` and listed by `npm run audit:hardcoded`.
 
 The UI and installer pick it up automatically. No code change is required.
 

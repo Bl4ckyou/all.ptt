@@ -77,11 +77,12 @@ export {
 export type { GgufCategory, GgufClassification, GgufSignature } from './gguf.js';
 export {
   buildSettingArgs,
+  buildSettings,
   discoverFlags,
   parseLongFlags,
   resolveSettings,
 } from './settings.js';
-export type { ResolvedSettingWithFlag } from './settings.js';
+export type { BuiltSettings, ResolvedSettingWithFlag } from './settings.js';
 export {
   buildHelpSettings,
   discoverHelpOptions,

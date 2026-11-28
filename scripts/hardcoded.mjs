@@ -176,6 +176,21 @@ export async function collectHardcoded(root) {
       ts.forEachChild(node, visit);
     };
     visit(sourceFile);
+
+    const where = relative(root, file).split(sep).join('/');
+    text.split('\n').forEach((line, index) => {
+      const marker = line.match(/FALLBACK:\s*(.+)$/);
+      if (marker) {
+        add({
+          kind: 'fallback',
+          value: marker[1].trim(),
+          file: where,
+          line: index + 1,
+          context: '',
+          status: 'marker',
+        });
+      }
+    });
   }
 
   findings.sort(
@@ -207,6 +222,7 @@ export async function collectHardcoded(root) {
     binaries: findings.filter((entry) => entry.kind === 'binary').length,
     repositories: findings.filter((entry) => entry.kind === 'repository').length,
     modelFiles: findings.filter((entry) => entry.kind === 'model-file').length,
+    fallbacks: findings.filter((entry) => entry.kind === 'fallback').length,
     urls: findings.filter((entry) => entry.kind === 'url').length,
   };
 

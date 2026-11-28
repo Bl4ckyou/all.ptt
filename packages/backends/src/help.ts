@@ -266,6 +266,7 @@ function sectionHeading(content: string, indent: number): string | null {
   return colon ? colon[1].trim() : null;
 }
 
+// FALLBACK: unknown sections use the keyword heuristic in categoryOf().
 // Only unambiguous sections are mapped directly. Broad sections such as
 // "general:" or "backend:" mix CPU, model and sampling options, so they keep
 // the per-option heuristic fallback.
@@ -399,6 +400,7 @@ export function parseHelpOptions(text: string): HelpOption[] {
   return [...options.values()];
 }
 
+// FALLBACK: keyword grouping for options whose section is missing or mixed.
 function categoryOf(id: string): SettingCategory {
   if (/gpu|cuda|vulkan|rocm|metal|tensor-split|split-mode|offload|flash-attn|cache-type/.test(id)) {
     return 'gpu';

@@ -1,6 +1,6 @@
 import {
   BackendLaunchError,
-  buildSettingArgs,
+  buildSettings,
   detectTarget,
   discoverFlags,
   fetchReleases,
@@ -302,20 +302,21 @@ export function launchBackendRoute(context: AppContext): Handler {
         : null;
       const config = await readModelConfig(context.root, body.modelPath);
       const availableFlags = effective ? await discoverFlags(resolved.record.binary) : null;
-      const extraArgs = effective
-        ? buildSettingArgs(
+      const built = effective
+        ? buildSettings(
             effective.backend,
             effective.catalog,
             config?.settings ?? {},
             availableFlags,
           )
-        : [];
+        : { args: [], env: {} };
 
       const run = await context.launcher.launch({
         backendId,
         modelPath: body.modelPath,
         port: body.port,
-        extraArgs,
+        extraArgs: built.args,
+        env: built.env,
         local: backend?.local ?? context.manifest.defaults.local,
       });
 

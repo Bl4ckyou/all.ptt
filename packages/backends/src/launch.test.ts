@@ -89,4 +89,27 @@ describe('BackendLauncher logs', () => {
       expect(launcher.history().map((entry) => entry.providerId)).toContain(providerId);
     },
   );
+
+  it.skipIf(process.platform === 'win32')(
+    'passes environment variables to the backend',
+    async () => {
+      const root = await workspace();
+      const launcher = new BackendLauncher(root);
+      const lines: string[] = [];
+      launcher.subscribe((event) => {
+        if (event.type === 'line') lines.push(event.line.text);
+      });
+
+      await launcher
+        .launch({
+          binary: '/bin/sh',
+          modelPath: join(root, 'model.gguf'),
+          env: { PTT_TEST_VALUE: 'hello' },
+          local: { baseArgs: ['-c', 'echo "value=$PTT_TEST_VALUE" >&2; exit 3'] },
+        })
+        .catch(() => undefined);
+
+      expect(lines).toContain('value=hello');
+    },
+  );
 });

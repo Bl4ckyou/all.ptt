@@ -138,7 +138,7 @@ export type SettingValue = string | number | boolean;
 
 export interface ResolvedSettingInfo {
   id: string;
-  type: 'number' | 'boolean' | 'string' | 'enum' | 'path';
+  type: 'number' | 'boolean' | 'string' | 'enum' | 'path' | 'list';
   category: string;
   default?: SettingValue;
   min?: number;
@@ -150,7 +150,7 @@ export interface ResolvedSettingInfo {
   descriptionLocale?: string;
   flag?: string;
   platforms?: string[];
-  fileKind?: 'model' | 'mmproj' | 'mtp';
+  fileKind?: 'model' | 'mmproj' | 'mtp' | 'file';
   dependsOn?: { setting: string; values?: string[]; includes?: string };
   available: boolean;
 }

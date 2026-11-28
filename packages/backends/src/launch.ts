@@ -17,6 +17,7 @@ export interface LaunchOptions {
   modelPath: string;
   port?: number;
   extraArgs?: string[];
+  env?: Record<string, string>;
   local?: LocalBackend;
   binary?: string;
   vars?: Record<string, string>;
@@ -236,6 +237,11 @@ export class BackendLauncher {
       ),
       ...(options.extraArgs ?? []),
     ];
+    const env: Record<string, string> = { ...process.env } as Record<string, string>;
+    for (const [name, value] of Object.entries(options.local?.env ?? {})) {
+      env[name] = value.replace(/\{(\w+)\}/g, (_match, key: string) => context[key] ?? '');
+    }
+    Object.assign(env, options.env ?? {});
 
     const command = formatCommand(resolved.record.binary, args);
     const entry: LogEntry = {
@@ -255,6 +261,7 @@ export class BackendLauncher {
     const child = spawn(resolved.record.binary, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      env,
     });
 
     const processEntry: ProcessEntry = {

@@ -621,7 +621,7 @@ if (errors.length > 0) {
       `${hardcoded.summary.backends} backend ` +
       `name(s), ${hardcoded.summary.binaries} binary name(s), ` +
       `${hardcoded.summary.repositories} repository(ies), ` +
-      `${hardcoded.summary.modelFiles} model file(s), ${hardcoded.summary.violations} violation(s). ` +
-      `Run \`npm run audit:hardcoded\` for the full view.`,
+      `${hardcoded.summary.modelFiles} model file(s), ${hardcoded.summary.violations} violation(s), ` +
+      `${hardcoded.summary.fallbacks} fallback marker(s). Run \`npm run audit:hardcoded\` for the full view.`,
   );
 }

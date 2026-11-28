@@ -26,6 +26,7 @@ const titles = {
   repository: 'Repositories',
   'model-file': 'Model files',
   url: 'URLs',
+  fallback: 'Fallback markers',
 };
 
 console.log('Hardcoded backend knowledge');
@@ -34,17 +35,17 @@ console.log(
     `(${summary.codeOnlyFlags} code-only, ${summary.allowedFlags} allowed), ${summary.violations} violation(s), ` +
     `${summary.backends} backend name(s), ${summary.binaries} binary name(s), ` +
     `${summary.repositories} repository(ies), ${summary.modelFiles} model file(s), ` +
-    `${summary.urls} URL(s).`,
+    `${summary.urls} URL(s), ${summary.fallbacks} fallback marker(s).`,
 );
 
-for (const kind of ['flag', 'backend', 'binary', 'repository', 'model-file', 'url']) {
+for (const kind of ['flag', 'backend', 'binary', 'repository', 'model-file', 'url', 'fallback']) {
   const entries = visible.filter((entry) => entry.kind === kind);
   if (entries.length === 0) continue;
   console.log(`\n${titles[kind]} (${entries.length})`);
   for (const entry of entries) {
     const location = `${entry.file}:${entry.line}`;
     const context = entry.context ? ` · ${entry.context}` : '';
-    const status = entry.allowed ? 'allowed' : entry.status;
+    const status = entry.kind === 'fallback' ? 'marker' : entry.allowed ? 'allowed' : entry.status;
     console.log(`  ${location.padEnd(58)} ${entry.value.padEnd(32)} ${status}${context}`);
   }
 }
