@@ -1078,6 +1078,8 @@ export function createManage(actions: Actions): Manage {
       ]);
       configSettings = settingsInfo.settings;
       configSpecTypes = settingsInfo.categorySpecTypes ?? {};
+      // Optional auxiliary files (mmproj, draft, …) stay empty unless the user
+      // picks one: nothing implicit is ever passed to the backend.
       configValues = defaultValues(configSettings, config?.settings ?? {});
       configExtra = config?.extraArgs ?? '';
       configInfo = info;
@@ -1097,18 +1099,6 @@ export function createManage(actions: Actions): Manage {
       const savedType = config?.settings?.['spec-type'];
       if (typeof savedType === 'string') availableSpecTypes.add(savedType);
       configAvailableSpecTypes = availableSpecTypes;
-
-      if (configValues.mmproj === undefined) {
-        const ranked = state.auxiliary
-          .filter((file) => file.kind === 'mmproj')
-          .map((file) => ({ file, score: mmprojMatchScore(file, model) }))
-          .filter((entry) => entry.score > 0)
-          .sort((a, b) => b.score - a.score);
-
-        if (ranked.length > 0 && ranked[0].score > (ranked[1]?.score ?? 0)) {
-          configValues.mmproj = ranked[0].file.path;
-        }
-      }
     } catch {
       configError = 'error-config';
     }
