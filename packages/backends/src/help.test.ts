@@ -122,6 +122,30 @@ describe('parseHelpOptions', () => {
     expect(byId.get('mlock')).toMatchObject({ kind: 'boolean', flag: '--mlock' });
   });
 
+  it('uses explicit help sections for categories with a heuristic fallback', () => {
+    const options = parseHelpOptions(
+      [
+        '----- common params -----',
+        '--ctx-size N   size of the prompt context',
+        '--threads N    number of CPU threads',
+        '----- sampling params -----',
+        '--top-k N      top-k sampling',
+        'multi-modality:',
+        '         --mmproj FILE   multimodal projector',
+      ].join('\n'),
+    );
+    const byId = new Map(options.map((option) => [option.id, option]));
+    expect(byId.get('ctx-size')?.section).toBe('common params');
+    expect(byId.get('top-k')?.section).toBe('sampling params');
+    expect(byId.get('mmproj')?.section).toBe('multi-modality');
+
+    const result = buildHelpSettings(backend(), options);
+    expect(result.catalog['ctx-size']?.category).toBe('model');
+    expect(result.catalog['threads']?.category).toBe('cpu');
+    expect(result.catalog['top-k']?.category).toBe('sampling');
+    expect(result.catalog['mmproj']?.category).toBe('multimodal');
+  });
+
   it('does not swallow section separators into descriptions', () => {
     const options = parseHelpOptions(
       '--backend-sampling   enable backend sampling\n----- speculative params -----\n--spec-type TYPE   speculative type',

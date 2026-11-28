@@ -19,6 +19,7 @@ export interface HelpOption {
   description: string;
   default?: string;
   metavar?: string;
+  section?: string;
 }
 
 const SKIP = new Set([
@@ -251,6 +252,60 @@ function inferChoices(option: HelpOption): string[] | null {
   return values.length >= 2 ? values.slice(0, 16) : null;
 }
 
+// Section headings are formatted differently by each backend:
+//   ----- sampling params -----   (llama.cpp)
+//   sampling:                    (ik_llama.cpp)
+//   ### Sampling                 (markdown-style help)
+function sectionHeading(content: string, indent: number): string | null {
+  const dashed = content.match(/^[-=]{3,}\s*(.+?)\s*[-=]{3,}$/);
+  if (dashed) return dashed[1].trim();
+  if (indent > 2) return null;
+  const hashed = content.match(/^#{1,6}\s+(.+)$/);
+  if (hashed) return hashed[1].trim();
+  const colon = content.match(/^([A-Za-z][A-Za-z0-9 /_&+.,()'-]{0,60}):$/);
+  return colon ? colon[1].trim() : null;
+}
+
+// Only unambiguous sections are mapped directly. Broad sections such as
+// "general:" or "backend:" mix CPU, model and sampling options, so they keep
+// the per-option heuristic fallback.
+const SECTION_CATEGORIES: Record<string, SettingCategory> = {
+  sampling: 'sampling',
+  'sampling params': 'sampling',
+  'sampling parameters': 'sampling',
+  grammar: 'sampling',
+  speculative: 'speculative',
+  'speculative params': 'speculative',
+  'speculative decoding': 'speculative',
+  template: 'model',
+  templates: 'model',
+  'chat template': 'model',
+  'multi modality': 'multimodal',
+  multimodal: 'multimodal',
+  mmproj: 'multimodal',
+  vision: 'multimodal',
+  parallel: 'performance',
+  performance: 'performance',
+  embedding: 'model',
+  embeddings: 'model',
+  'export lora': 'model',
+  lora: 'model',
+  'context hacking': 'model',
+  cpu: 'cpu',
+  gpu: 'gpu',
+  offload: 'gpu',
+};
+
+function sectionCategory(section: string | undefined): SettingCategory | null {
+  if (!section) return null;
+  const key = section
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return SECTION_CATEGORIES[key] ?? null;
+}
+
 // Help output is human-formatted: a line is an option when it starts with a
 // flag and is either padded (aligned description), uses the "flag: desc"
 // form, or contains only flags/metavars. Descriptions that happen to mention
@@ -271,6 +326,7 @@ export function parseHelpOptions(text: string): HelpOption[] {
   const options = new Map<string, HelpOption>();
   let current: HelpOption[] = [];
   let description: string[] = [];
+  let currentSection: string | null = null;
 
   const flush = (): void => {
     const text = clean(description.join(' '));
@@ -297,7 +353,14 @@ export function parseHelpOptions(text: string): HelpOption[] {
     const line = raw.replace(/\t/g, '    ');
     const content = line.trim();
     if (!content) return;
-    if (/^-{3,}/.test(content)) {
+    const indent = line.length - line.trimStart().length;
+    const heading = sectionHeading(content, indent);
+    if (heading) {
+      flush();
+      currentSection = heading;
+      return;
+    }
+    if (/^-{3,}$/.test(content)) {
       flush();
       return;
     }
@@ -319,6 +382,7 @@ export function parseHelpOptions(text: string): HelpOption[] {
     current = groups
       .map((group) => makeOption(group.aliases.filter((alias) => alias.startsWith('--')), group.metavar))
       .filter((option): option is HelpOption => option !== null);
+    for (const option of current) option.section = currentSection ?? undefined;
     if (inline) description.push(inline.replace(/^:\s*/, ''));
   });
 
@@ -388,7 +452,7 @@ export function buildHelpSettings(backend: BackendEntry, options: HelpOption[]):
 
     const definition: SettingDefinition = {
       type: option.kind,
-      category: categoryOf(option.id),
+      category: sectionCategory(option.section) ?? categoryOf(option.id),
       label: LABELS[option.id] ?? humanize(option.id),
       description: option.description || option.flag,
     };
