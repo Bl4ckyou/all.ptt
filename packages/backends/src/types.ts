@@ -66,6 +66,14 @@ export interface SettingMappingObject {
   key?: string;
   stage?: boolean;
   stageId?: string;
+  variants?: SettingVariant[];
+}
+
+export interface SettingVariant {
+  /** All of these flags must exist in the backend's help output. */
+  detect?: string[];
+  flag?: string;
+  offFlag?: string;
 }
 
 export type SettingMapping = string | SettingMappingObject;

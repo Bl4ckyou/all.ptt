@@ -8,24 +8,37 @@ const run = promisify(execFile);
 const manifest = loadManifest();
 const root = process.cwd();
 
-function collectFlags(value: unknown, into: Set<string>): void {
-  if (typeof value === 'string') {
-    if (value.startsWith('--')) into.add(value.split(/\s/)[0]);
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const entry of value) collectFlags(entry, into);
-    return;
-  }
-  if (value && typeof value === 'object') {
-    for (const entry of Object.values(value)) collectFlags(entry, into);
-  }
+interface MappingShape {
+  flag?: string;
+  variants?: { detect?: string[]; flag?: string }[];
 }
 
-function mappedFlags(backendId: string): string[] {
-  const flags = new Set<string>();
-  collectFlags(manifest.backends[backendId].settings, flags);
-  return [...flags].sort();
+// A mapping is valid when its flag exists, or when at least one coherent
+// capability variant is fully advertised by the backend.
+function mappedFlags(backendId: string, available: Set<string>): string[] {
+  const missing: string[] = [];
+  for (const [id, raw] of Object.entries(manifest.backends[backendId].settings ?? {})) {
+    const mapping: MappingShape =
+      typeof raw === 'string' ? { flag: raw } : (raw as MappingShape);
+    if (mapping.variants && mapping.variants.length > 0) {
+      const viable = mapping.variants.some((variant) => {
+        const detect = variant.detect ?? (variant.flag ? [variant.flag] : []);
+        return (
+          detect.every((flag) => available.has(flag)) &&
+          (!variant.flag || available.has(variant.flag))
+        );
+      });
+      if (!viable) {
+        const candidates = mapping.variants.flatMap(
+          (variant) => variant.detect ?? (variant.flag ? [variant.flag] : []),
+        );
+        missing.push(`${id}: none of ${[...new Set(candidates)].join(', ')}`);
+      }
+      continue;
+    }
+    if (mapping.flag && !available.has(mapping.flag)) missing.push(`${id}: ${mapping.flag}`);
+  }
+  return missing;
 }
 
 async function helpFlags(binary: string): Promise<Set<string>> {
@@ -50,8 +63,7 @@ describe('backend flags', () => {
 
     it.skipIf(!binary)(`${id}: every mapped flag exists in the real --help`, async () => {
       const flags = await helpFlags(binary!);
-      const missing = mappedFlags(id).filter((flag) => !flags.has(flag));
-      expect(missing).toEqual([]);
+      expect(mappedFlags(id, flags)).toEqual([]);
     });
   }
 });

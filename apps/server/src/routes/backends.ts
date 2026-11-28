@@ -2,6 +2,7 @@ import {
   BackendLaunchError,
   buildSettingArgs,
   detectTarget,
+  discoverFlags,
   fetchReleases,
   readInstalledStates,
   readModelConfig,
@@ -139,7 +140,7 @@ export function backendSettingsRoute(context: AppContext): Handler {
       backend,
       context.manifest.settings,
     );
-    const { settings, probed } = await resolveSettings(
+    const { settings, probed, ignored } = await resolveSettings(
       resolved?.record.binary ?? null,
       effective.backend,
       effective.catalog,
@@ -167,6 +168,7 @@ export function backendSettingsRoute(context: AppContext): Handler {
     sendJson(res, 200, {
       probed,
       settings: entries,
+      ignored,
       categorySpecTypes: backend.categorySpecTypes ?? {},
       translation: coverage,
     });
@@ -295,12 +297,14 @@ export function launchBackendRoute(context: AppContext): Handler {
         ? await resolveBackend(resolved.record.binary, backend, context.manifest.settings)
         : null;
       const config = await readModelConfig(context.root, body.modelPath);
+      const availableFlags = effective ? await discoverFlags(resolved.record.binary) : null;
       const extraArgs = effective
         ? buildSettingArgs(
             effective.backend,
             effective.catalog,
             config?.settings ?? {},
             config?.extraArgs ?? '',
+            availableFlags,
           )
         : [];
 

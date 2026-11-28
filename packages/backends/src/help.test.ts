@@ -74,6 +74,24 @@ describe('parseHelpOptions', () => {
     expect(byId.get('vision')?.description).toBe('--serve takes images too');
   });
 
+  it('parses deeply indented option blocks (ik_llama.cpp style)', () => {
+    const options = parseHelpOptions(
+      [
+        'template:',
+        '',
+        '         --jinja                  set custom jinja chat template',
+        '                                  if suffix/prefix are specified, template will be disabled',
+        '  -ptcall, --parallel-tool-calls  enable parallel tool calls',
+        '         --mlock                  force system to keep model in RAM',
+      ].join('\n'),
+    );
+    const byId = new Map(options.map((option) => [option.id, option]));
+    expect(byId.get('jinja')).toMatchObject({ kind: 'boolean', flag: '--jinja' });
+    expect(byId.get('jinja')?.description).toContain('if suffix/prefix are specified');
+    expect(byId.get('parallel-tool-calls')).toMatchObject({ kind: 'boolean' });
+    expect(byId.get('mlock')).toMatchObject({ kind: 'boolean', flag: '--mlock' });
+  });
+
   it('does not swallow section separators into descriptions', () => {
     const options = parseHelpOptions(
       '--backend-sampling   enable backend sampling\n----- speculative params -----\n--spec-type TYPE   speculative type',

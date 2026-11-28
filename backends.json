@@ -101,7 +101,11 @@
       },
       "settings": {
         "context-size": "--ctx-size",
-        "jinja": { "flag": "--jinja", "offFlag": "--no-jinja" },
+        "jinja": { "variants": [
+          { "detect": ["--jinja", "--no-jinja"], "flag": "--jinja", "offFlag": "--no-jinja" },
+          { "detect": ["--jinja"], "flag": "--jinja" },
+          { "detect": ["--use-jinja"], "flag": "--use-jinja" }
+        ] },
         "gpu-layers": "--n-gpu-layers",
         "threads": "--threads",
         "threads-batch": "--threads-batch",
@@ -220,7 +224,11 @@
       },
       "settings": {
         "context-size": "--ctx-size",
-        "jinja": { "flag": "--jinja" },
+        "jinja": { "variants": [
+          { "detect": ["--jinja", "--no-jinja"], "flag": "--jinja", "offFlag": "--no-jinja" },
+          { "detect": ["--jinja"], "flag": "--jinja" },
+          { "detect": ["--use-jinja"], "flag": "--use-jinja" }
+        ] },
         "gpu-layers": "--gpu-layers",
         "threads": "--threads",
         "threads-batch": "--threads-batch",

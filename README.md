@@ -47,9 +47,11 @@ data-driven and editable.
   files, with search, sorting, favourites and "open folder".
 - **Metadata-aware classification**: detects mmproj, MTP, assistant, DFlash,
   DSpark, Eagle3, LiliCorr and DFlash2 files from GGUF metadata, not only names.
-- **Per-model settings**: semantic settings with per-backend flag mappings,
-  normal/advanced sections, an explicit **Jinja chat template** toggle,
-  OS-aware options, and a live RAM/VRAM estimate computed from GGUF metadata.
+- **Per-model settings**: a small curated core plus all options discovered from
+  the backend's `--help`, with search, pinning, an explicit **Jinja chat
+  template** toggle, capability variants (renamed flags keep working), and
+  diagnostics for mappings a backend does not expose. A live RAM/VRAM estimate
+  is computed from GGUF metadata.
 - **Speculative decoding**: draft models, automatic speculative type selection,
   file-less n-gram/suffix stages, and combinations such as MTP + n-gram.
 - **Projects and conversations** stored as plain files, with a `notes.md` context

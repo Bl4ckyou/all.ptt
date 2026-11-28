@@ -3,7 +3,9 @@ import type {
   BackendEntry,
   ResolvedSetting,
   SettingMapping,
+  SettingMappingObject,
   SettingValue,
+  SettingVariant,
   SettingsCatalog,
 } from './types.js';
 
@@ -26,18 +28,50 @@ export async function discoverFlags(binary: string): Promise<Set<string> | null>
   return options ? new Set(options.flatMap((option) => option.aliases)) : null;
 }
 
-function mappingOf(mapping: SettingMapping): {
-  flag?: string;
-  offFlag?: string;
-  invert?: boolean;
-  default?: string | number | boolean;
-  choices?: string[];
-  compose?: string;
-  key?: string;
-  stage?: boolean;
-  stageId?: string;
-} {
+function mappingOf(mapping: SettingMapping): SettingMappingObject {
   return typeof mapping === 'string' ? { flag: mapping } : mapping;
+}
+
+function variantFlags(variant: SettingVariant): string[] {
+  if (variant.detect && variant.detect.length > 0) return variant.detect;
+  return variant.flag ? [variant.flag] : [];
+}
+
+// Pick the variant whose detection flags are all advertised by the backend.
+// A backend can rename a capability (or drop its "off" flag); the same semantic
+// setting keeps working as long as one coherent variant matches.
+export function resolveSettingMapping(
+  mapping: SettingMapping,
+  available: Set<string> | null,
+): SettingMappingObject | null {
+  const override = mappingOf(mapping);
+  const variants = override.variants ?? [];
+  if (variants.length === 0) {
+    if (available && override.flag && !available.has(override.flag)) return null;
+    return override;
+  }
+
+  for (const variant of variants) {
+    const detect = variantFlags(variant);
+    if (available && detect.length > 0 && !detect.every((flag) => available.has(flag))) continue;
+    const merged = { ...override, ...variant };
+    if (available && merged.flag && !available.has(merged.flag)) continue;
+    return merged;
+  }
+  return null;
+}
+
+function expectedFlags(mapping: SettingMapping): string[] {
+  const override = mappingOf(mapping);
+  if (override.variants && override.variants.length > 0) {
+    return [...new Set(override.variants.flatMap(variantFlags))];
+  }
+  return override.flag ? [override.flag] : [];
+}
+
+export interface SettingsDiagnostic {
+  id: string;
+  flags: string[];
 }
 
 function supportedOnThisPlatform(definition: { platforms?: string[] }): boolean {
@@ -63,17 +97,30 @@ export async function resolveSettings(
   binary: string | null,
   backend: BackendEntry,
   catalog: SettingsCatalog,
-): Promise<{ settings: ResolvedSettingWithFlag[]; probed: boolean }> {
+): Promise<{
+  settings: ResolvedSettingWithFlag[];
+  probed: boolean;
+  ignored: SettingsDiagnostic[];
+}> {
   const discovered = binary ? await discoverFlags(binary) : null;
   const settings: ResolvedSettingWithFlag[] = [];
+  const ignored: SettingsDiagnostic[] = [];
 
   for (const [id, mapping] of Object.entries(backend.settings ?? {})) {
     const definition = catalog[id];
     if (!definition) continue;
     if (!supportedOnThisPlatform(definition)) continue;
 
-    const override = mappingOf(mapping);
-    if (discovered && override.flag && !discovered.has(override.flag)) continue;
+    const override = resolveSettingMapping(mapping, discovered);
+    if (!override) {
+      // Only report a mapping that was expected to exist; platform filters are
+      // normal and must stay silent.
+      if (discovered) {
+        const flags = expectedFlags(mapping);
+        if (flags.length > 0) ignored.push({ id, flags });
+      }
+      continue;
+    }
 
     settings.push({
       id,
@@ -86,7 +133,7 @@ export async function resolveSettings(
     });
   }
 
-  return { settings, probed: discovered !== null };
+  return { settings, probed: discovered !== null, ignored };
 }
 
 export function parseExtraArgs(input: string): string[] {
@@ -106,6 +153,7 @@ export function buildSettingArgs(
   catalog: SettingsCatalog,
   values: Record<string, SettingValue>,
   extraArgs = '',
+  available: Set<string> | null = null,
 ): string[] {
   const args: string[] = [];
   const composed = new Map<
@@ -126,7 +174,8 @@ export function buildSettingArgs(
     if (!supportedOnThisPlatform(definition)) continue;
     if (!dependencySatisfied(definition, values)) continue;
 
-    const override = mappingOf(mapping);
+    const override = resolveSettingMapping(mapping, available);
+    if (!override) continue;
 
     if (override.compose) {
       const group = composed.get(override.compose) ?? {

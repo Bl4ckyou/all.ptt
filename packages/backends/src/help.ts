@@ -221,6 +221,22 @@ function makeOption(longs: string[], metavar: string): HelpOption | null {
   };
 }
 
+// Help output is human-formatted: a line is an option when it starts with a
+// flag and is either padded (aligned description), uses the "flag: desc"
+// form, or contains only flags/metavars. Descriptions that happen to mention
+// a flag (e.g. "implies --logit-bias EOS-inf)") are not option lines.
+function looksLikeOptionLine(content: string): boolean {
+  if (!/^--?[a-zA-Z]/.test(content)) return false;
+  if (/ {2,}/.test(content)) return true;
+  if (/^-{1,2}[a-zA-Z][\w-]*(?:\s+[A-Z][\w<>|.,-]*)?:/.test(content)) return true;
+  return content.split(/\s+/).every(
+    (token) =>
+      token.startsWith('-') ||
+      /^\([\w|,.:=-]*\)$/.test(token) ||
+      /^[A-Z][A-Z0-9_<>|.,:=\[\]-]*$/.test(token),
+  );
+}
+
 export function parseHelpOptions(text: string): HelpOption[] {
   const options = new Map<string, HelpOption>();
   let current: HelpOption[] = [];
@@ -247,20 +263,18 @@ export function parseHelpOptions(text: string): HelpOption[] {
     description = [];
   };
 
-  for (const raw of text.replace(/\r/g, '').split('\n')) {
+  text.replace(/\r/g, '').split('\n').forEach((raw) => {
     const line = raw.replace(/\t/g, '    ');
     const content = line.trim();
-    if (!content) continue;
+    if (!content) return;
     if (/^-{3,}/.test(content)) {
       flush();
-      continue;
+      return;
     }
 
-    const indent = line.length - line.trimStart().length;
-    const startsLikeOption = content.startsWith('-');
-    if (!startsLikeOption || indent >= 6) {
+    if (!looksLikeOptionLine(content)) {
       if (current.length > 0) description.push(content);
-      continue;
+      return;
     }
 
     const { spec, inline } = splitSpec(content);
@@ -268,7 +282,7 @@ export function parseHelpOptions(text: string): HelpOption[] {
     const groups = parseSpec(spec);
     if (!groups.some((group) => group.aliases.some((alias) => alias.startsWith('--')))) {
       if (current.length > 0) description.push(content);
-      continue;
+      return;
     }
 
     flush();
@@ -276,7 +290,7 @@ export function parseHelpOptions(text: string): HelpOption[] {
       .map((group) => makeOption(group.aliases.filter((alias) => alias.startsWith('--')), group.metavar))
       .filter((option): option is HelpOption => option !== null);
     if (inline) description.push(inline.replace(/^:\s*/, ''));
-  }
+  });
 
   flush();
   return [...options.values()];

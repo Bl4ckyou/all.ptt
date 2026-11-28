@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadManifest } from './manifest.js';
-import { buildSettingArgs, parseExtraArgs, parseLongFlags } from './settings.js';
+import {
+  buildSettingArgs,
+  parseExtraArgs,
+  parseLongFlags,
+  resolveSettingMapping,
+} from './settings.js';
 
 const manifest = loadManifest();
 
@@ -60,14 +65,45 @@ describe('buildSettingArgs', () => {
     expect(buildSettingArgs(ik, manifest.settings, { mmap: true })).toEqual([]);
   });
 
-  it('maps the Jinja toggle to the flags each backend supports', () => {
+  it('maps the Jinja toggle through the variant each backend advertises', () => {
     const llama = manifest.backends['llama-cpp'];
-    expect(buildSettingArgs(llama, manifest.settings, { jinja: true })).toEqual(['--jinja']);
-    expect(buildSettingArgs(llama, manifest.settings, { jinja: false })).toEqual(['--no-jinja']);
+    const both = new Set(['--jinja', '--no-jinja']);
+    expect(buildSettingArgs(llama, manifest.settings, { jinja: true }, '', both)).toEqual(['--jinja']);
+    expect(buildSettingArgs(llama, manifest.settings, { jinja: false }, '', both)).toEqual(['--no-jinja']);
 
     const ik = manifest.backends['ik-llama-cpp'];
-    expect(buildSettingArgs(ik, manifest.settings, { jinja: true })).toEqual(['--jinja']);
-    expect(buildSettingArgs(ik, manifest.settings, { jinja: false })).toEqual([]);
+    const onlyOn = new Set(['--jinja']);
+    expect(buildSettingArgs(ik, manifest.settings, { jinja: true }, '', onlyOn)).toEqual(['--jinja']);
+    expect(buildSettingArgs(ik, manifest.settings, { jinja: false }, '', onlyOn)).toEqual([]);
+  });
+
+  it('skips mappings the backend does not advertise', () => {
+    const llama = manifest.backends['llama-cpp'];
+    const args = buildSettingArgs(
+      llama,
+      manifest.settings,
+      { 'context-size': 4096, 'gpu-layers': 10, jinja: true },
+      '',
+      new Set(['--ctx-size', '--jinja']),
+    );
+    expect(args).toEqual(['--ctx-size', '4096', '--jinja']);
+  });
+
+  it('picks a coherent capability variant and never mixes flags', () => {
+    const mapping = {
+      variants: [
+        { detect: ['--jinja', '--no-jinja'], flag: '--jinja', offFlag: '--no-jinja' },
+        { detect: ['--use-jinja'], flag: '--use-jinja' },
+      ],
+    };
+    expect(resolveSettingMapping(mapping, new Set(['--jinja', '--no-jinja']))).toMatchObject({
+      flag: '--jinja',
+      offFlag: '--no-jinja',
+    });
+    expect(resolveSettingMapping(mapping, new Set(['--use-jinja']))).toMatchObject({
+      flag: '--use-jinja',
+    });
+    expect(resolveSettingMapping(mapping, new Set(['--nothing']))).toBeNull();
   });
 
   it('maps CPU range to both backends', () => {

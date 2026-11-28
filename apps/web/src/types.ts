@@ -164,6 +164,7 @@ export interface BackendSettingsInfo {
   settings: ResolvedSettingInfo[];
   categorySpecTypes: Record<string, string>;
   probed: boolean;
+  ignored?: { id: string; flags: string[] }[];
   translation?: { translated: number; total: number };
 }
 

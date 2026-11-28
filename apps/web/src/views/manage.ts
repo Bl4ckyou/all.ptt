@@ -21,6 +21,7 @@ import type {
 } from '../types.js';
 
 const FAVORITES_KEY = 'ptt.favorites';
+const OPTION_PINS_KEY = 'ptt.option-pins';
 const SORT_MODES = ['favorites', 'name-asc', 'name-desc', 'size-asc', 'size-desc'] as const;
 type SortMode = (typeof SORT_MODES)[number];
 type ManageTab = 'models' | 'backends';
@@ -46,6 +47,19 @@ function saveFavorites(favorites: Set<string>): void {
   localStorage.setItem(FAVORITES_KEY, JSON.stringify([...favorites]));
 }
 
+function loadOptionPins(): Record<string, string[]> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OPTION_PINS_KEY) ?? '{}') as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveOptionPins(pins: Record<string, string[]>): void {
+  localStorage.setItem(OPTION_PINS_KEY, JSON.stringify(pins));
+}
+
 export function createManage(actions: Actions): Manage {
   const element = el('section', { class: 'manage' });
   const variantChoices = new Map<string, string>();
@@ -66,6 +80,8 @@ export function createManage(actions: Actions): Manage {
   let configInfo: GgufModelInfo | null = null;
   let configSpecTypes: Record<string, string> = {};
   let configAvailableSpecTypes = new Set<string>();
+  let configIgnored: { id: string; flags: string[] }[] = [];
+  let configPins = new Set<string>();
   let configRows = new Map<string, { setting: ResolvedSettingInfo; element: HTMLElement }>();
   let configSections: HTMLElement[] = [];
   let rawSearch = '';
@@ -565,13 +581,45 @@ export function createManage(actions: Actions): Manage {
     });
   }
 
+  function pinButton(setting: ResolvedSettingInfo): HTMLElement {
+    const pinned = configPins.has(setting.id);
+    const label = t(pinned ? 'manage-unpin-option' : 'manage-pin-option');
+    return el(
+      'button',
+      {
+        class: `setting-pin${pinned ? ' active' : ''}`,
+        attrs: {
+          type: 'button',
+          title: label,
+          'aria-label': label,
+          'aria-pressed': pinned ? 'true' : 'false',
+        },
+        on: {
+          click: () => {
+            if (!configBackend) return;
+            if (configPins.has(setting.id)) configPins.delete(setting.id);
+            else configPins.add(setting.id);
+            const pins = loadOptionPins();
+            pins[configBackend] = [...configPins];
+            saveOptionPins(pins);
+            renderSettings();
+          },
+        },
+      },
+      [icon(pinned ? 'starFilled' : 'star')],
+    );
+  }
+
   function settingRow(setting: ResolvedSettingInfo): HTMLElement {
     return el('div', { class: `setting-row${setting.type === 'path' ? ' path-row' : ''}` }, [
       el('div', { class: 'setting-info' }, [
-        el('span', {
-          class: 'setting-name',
-          text: setting.label ?? t(`setting-${setting.id}`),
-        }),
+        el('div', { class: 'setting-title-row' }, [
+          el('span', {
+            class: 'setting-name',
+            text: setting.label ?? t(`setting-${setting.id}`),
+          }),
+          ...(setting.descriptionKey ? [] : [pinButton(setting)]),
+        ]),
         el('span', {
           class: 'setting-desc muted',
           text: setting.descriptionKey ? t(setting.descriptionKey) : (setting.description ?? ''),
@@ -639,6 +687,43 @@ export function createManage(actions: Actions): Manage {
     return wrapper;
   }
 
+  function pinnedGroup(settings: ResolvedSettingInfo[]): HTMLElement {
+    const wrapper = el('div', { class: 'setting-groups pinned-group' });
+    const section = el('section', { class: 'setting-group' });
+    section.append(el('h4', { class: 'setting-group-title', text: t('manage-pinned') }));
+    const list = el('div', { class: 'setting-list' });
+    for (const item of settings) {
+      const row = settingRow(item);
+      configRows.set(item.id, { setting: item, element: row });
+      list.append(row);
+    }
+    section.append(list);
+    wrapper.append(section);
+    configSections.push(section);
+    return wrapper;
+  }
+
+  function diagnosticsBlock(): HTMLElement {
+    const details = el('details', { class: 'advanced diagnostics' });
+    details.append(
+      el('summary', { class: 'advanced-summary', text: t('manage-diagnostics') }),
+    );
+    const list = el('div', { class: 'diagnostics-list' });
+    for (const entry of configIgnored) {
+      list.append(
+        el('p', {
+          class: 'manage-line muted',
+          text: t('manage-ignored-setting', {
+            id: entry.id,
+            flags: entry.flags.join(', '),
+          }),
+        }),
+      );
+    }
+    details.append(list);
+    return details;
+  }
+
   function refreshSettingsVisibility(): void {
     const query = rawSearch.trim().toLowerCase();
     for (const { setting, element } of configRows.values()) {
@@ -683,11 +768,16 @@ export function createManage(actions: Actions): Manage {
     } else {
       const basic = configSettings.filter((setting) => !setting.advanced);
       const advanced = configSettings.filter((setting) => setting.advanced);
+      const pinned = advanced.filter(
+        (setting) => !setting.descriptionKey && configPins.has(setting.id),
+      );
+      const rest = advanced.filter((setting) => !pinned.includes(setting));
 
+      if (pinned.length > 0) settingsHost.append(pinnedGroup(pinned));
       if (basic.length > 0) settingsHost.append(renderGroup(basic));
-      if (advanced.length > 0) {
-        const curated = advanced.filter((setting) => setting.descriptionKey);
-        const raw = advanced.filter((setting) => !setting.descriptionKey);
+      if (rest.length > 0) {
+        const curated = rest.filter((setting) => setting.descriptionKey);
+        const raw = rest.filter((setting) => !setting.descriptionKey);
         const body = el('div', {});
         if (curated.length > 0) body.append(renderGroup(curated));
         if (raw.length > 0) {
@@ -1038,6 +1128,7 @@ export function createManage(actions: Actions): Manage {
         ]);
         settingsHost.append(configAdvanced);
       }
+      if (configIgnored.length > 0) settingsHost.append(diagnosticsBlock());
     }
 
     refreshSettingsVisibility();
@@ -1078,6 +1169,8 @@ export function createManage(actions: Actions): Manage {
       ]);
       configSettings = settingsInfo.settings;
       configSpecTypes = settingsInfo.categorySpecTypes ?? {};
+      configIgnored = settingsInfo.ignored ?? [];
+      configPins = new Set(configBackend ? (loadOptionPins()[configBackend] ?? []) : []);
       // Optional auxiliary files (mmproj, draft, …) stay empty unless the user
       // picks one: nothing implicit is ever passed to the backend.
       configValues = defaultValues(configSettings, config?.settings ?? {});

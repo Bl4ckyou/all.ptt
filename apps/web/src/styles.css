@@ -2306,3 +2306,56 @@ select.control {
     height: 160px;
   }
 }
+
+.setting-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setting-pin {
+  flex: none;
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s, transform 0.15s;
+}
+
+.setting-pin:hover {
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.setting-pin.active {
+  color: var(--accent);
+}
+
+.setting-pin .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.pinned-group {
+  padding-bottom: 2px;
+}
+
+.pinned-group .setting-group-title {
+  color: var(--accent);
+}
+
+.diagnostics-list {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--panel-soft);
+}
+
+.diagnostics-list .manage-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+}
