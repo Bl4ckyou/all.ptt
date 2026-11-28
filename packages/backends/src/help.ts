@@ -54,7 +54,7 @@ const SERVER_ONLY =
 
 // Keep only options related to running a model. Everything else is server/admin noise.
 const INFERENCE =
-  /(ctx|context|batch|ubatch|thread|cpu|gpu|cuda|vulkan|rocm|metal|offload|split|tensor|layer|moe|expert|ffn|cache|kv|(?:^|-)swa(?:$|-)|attention|flash|spec|draft|mtp|ngram|suffix|sampl|temp|top-|min-p|typical|xtc|dry|mirostat|penalty|seed|repeat|logit|grammar|json-schema|embed|embd|mmproj|mtmd|image|video|tts|lora|control-vector|rope|yarn|fit|predict|keep|quant|repack|warmup|jinja|chat-template|reasoning|token|prompt|model|numa|mlock|mmap|prefetch|defer|resident|huge|transparent|pooling|device|load|eos)/;
+  /(ctx|context|batch|ubatch|thread|cpu|gpu|cuda|vulkan|rocm|metal|offload|split|tensor|layer|moe|expert|ffn|cache|kv|(?:^|-)swa(?:$|-)|attention|flash|spec|draft|mtp|ngram|suffix|sampl|temp|top-|min-p|typical|xtc|dry|mirostat|penalty|seed|repeat|logit|grammar|json-schema|embed|embd|mmproj|mtmd|image|video|tts|lora|control-vector|rope|yarn|fit|predict|keep|quant|repack|merge|qkv|prio|priority|warmup|jinja|chat-template|reasoning|token|prompt|model|numa|mlock|mmap|prefetch|defer|resident|huge|transparent|pooling|device|load|eos)/;
 
 const LABELS: Record<string, string> = {
   'n-predict': 'Tokens to predict',

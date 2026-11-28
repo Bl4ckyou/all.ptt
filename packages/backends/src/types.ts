@@ -28,8 +28,7 @@ export type SettingCategory =
   | 'gpu'
   | 'sampling'
   | 'speculative'
-  | 'multimodal'
-  | 'mtp';
+  | 'multimodal';
 export type FileKind = 'model' | 'mmproj' | 'mtp';
 
 export interface SettingDependency {

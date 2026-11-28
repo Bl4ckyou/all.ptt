@@ -650,7 +650,6 @@ export function createManage(actions: Actions): Manage {
     'sampling',
     'speculative',
     'multimodal',
-    'mtp',
   ];
 
   function categoryGroups(
