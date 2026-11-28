@@ -74,6 +74,36 @@ describe('parseHelpOptions', () => {
     expect(byId.get('vision')?.description).toBe('--serve takes images too');
   });
 
+  it('infers enum choices documented in the description', () => {
+    const options = parseHelpOptions(
+      [
+        '--reasoning-effort LEVEL   effort level: \'default\' to keep the default,',
+        '                           or \'minimal\', \'low\', \'medium\', \'high\' or \'max\'',
+        '--load-mode MODE           loading mode',
+        '                           - auto: mmap when possible',
+        '                           - none: no special mode',
+        '                           - mmap: memory-map the model',
+      ].join('\n'),
+    );
+    const byId = new Map(options.map((option) => [option.id, option]));
+    expect(byId.get('reasoning-effort')).toMatchObject({
+      kind: 'enum',
+      choices: ['default', 'minimal', 'low', 'medium', 'high', 'max'],
+    });
+    expect(byId.get('load-mode')).toMatchObject({
+      kind: 'enum',
+      choices: ['auto', 'none', 'mmap'],
+    });
+  });
+
+  it('does not infer choices from numeric dash values', () => {
+    const options = parseHelpOptions(
+      '--seed SEED   random seed, use -1 for a random seed',
+    );
+    expect(options[0]?.kind).toBe('string');
+    expect(options[0]?.choices).toBeUndefined();
+  });
+
   it('parses deeply indented option blocks (ik_llama.cpp style)', () => {
     const options = parseHelpOptions(
       [

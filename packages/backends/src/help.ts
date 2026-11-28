@@ -18,6 +18,7 @@ export interface HelpOption {
   choices?: string[];
   description: string;
   default?: string;
+  metavar?: string;
 }
 
 const SKIP = new Set([
@@ -218,7 +219,36 @@ function makeOption(longs: string[], metavar: string): HelpOption | null {
     kind,
     choices: choices ?? undefined,
     description: '',
+    metavar: metavar || undefined,
   };
+}
+
+const ENUM_METAVAR =
+  /^(MODE|LEVEL|TYPE|FORMAT|METHOD|STRATEGY|KIND|PROFILE|PRECISION|POLICY)$/i;
+
+// Some backends document enum values only in the description ("'low', 'high'"
+// or "- auto: ..."). Infer them so the UI can offer a select instead of a
+// free-text field. Only short, single-token values are considered.
+function inferChoices(option: HelpOption): string[] | null {
+  if (!option.metavar || !ENUM_METAVAR.test(option.metavar)) return null;
+
+  const values: string[] = [];
+  const add = (value: string): void => {
+    if (!values.includes(value)) values.push(value);
+  };
+
+  for (const match of option.description.matchAll(
+    /["']([A-Za-z0-9][A-Za-z0-9._+-]{0,23})["']/g,
+  )) {
+    add(match[1]);
+  }
+  for (const match of option.description.matchAll(
+    /(?:^|[\s;])-\s+([A-Za-z0-9][A-Za-z0-9._+-]{0,23})\s*:/g,
+  )) {
+    add(match[1]);
+  }
+
+  return values.length >= 2 ? values.slice(0, 16) : null;
 }
 
 // Help output is human-formatted: a line is an option when it starts with a
@@ -293,6 +323,15 @@ export function parseHelpOptions(text: string): HelpOption[] {
   });
 
   flush();
+
+  for (const option of options.values()) {
+    if (option.kind !== 'string' || option.choices) continue;
+    const choices = inferChoices(option);
+    if (!choices) continue;
+    option.choices = choices;
+    option.kind = 'enum';
+  }
+
   return [...options.values()];
 }
 

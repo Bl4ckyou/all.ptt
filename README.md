@@ -52,7 +52,8 @@ data-driven and editable.
   Search is available from the start and matches flags, English text and the
   current language; technical flag names stay untranslated while descriptions
   can be translated by PLaMo. Technical fragments stay visibly marked as code
-  and URLs are clickable. Options can be pinned, an explicit **Jinja chat
+  and URLs are clickable. Enum values documented in the help are inferred and
+  offered as selects. Options can be pinned, an explicit **Jinja chat
   template** toggle is included, capability variants survive renamed flags, and
   unsupported mappings are reported as diagnostics. A live RAM/VRAM estimate is
   computed from GGUF metadata.

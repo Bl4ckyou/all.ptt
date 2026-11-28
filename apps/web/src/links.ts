@@ -53,7 +53,11 @@ export function descriptionNodes(text: string): Node[] {
     }
 
     const code =
-      segment.kind === 'code' ? segment.text.replace(/^`|`$/g, '') : segment.text;
+      segment.kind === 'code'
+        ? segment.text.replace(/^`|`$/g, '')
+        : segment.kind === 'value'
+          ? segment.text.replace(/^["']|["']$/g, '')
+          : segment.text;
     nodes.push(el('code', { class: 'setting-code', text: code }));
   }
 

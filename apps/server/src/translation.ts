@@ -143,7 +143,7 @@ export class TranslationService {
     const stored = await readJsonFile<{ version?: number; entries?: Record<string, string> }>(
       cachePath(this.root, locale),
     );
-    const cache = stored?.version === 5 ? (stored.entries ?? {}) : {};
+    const cache = stored?.version === 6 ? (stored.entries ?? {}) : {};
     const translated = texts
       .map((text) => splitEnv(text).clean)
       .map(hash)
@@ -160,7 +160,7 @@ export class TranslationService {
   private async run(texts: string[], locale: string, ready: boolean): Promise<string[]> {
     const file = cachePath(this.root, locale);
     const stored = await readJsonFile<{ version?: number; entries?: Record<string, string> }>(file);
-    const cache = stored?.version === 5 ? (stored.entries ?? {}) : {};
+    const cache = stored?.version === 6 ? (stored.entries ?? {}) : {};
     const split = texts.map(splitEnv);
     const sources = split.map((entry) => entry.clean);
     const keys = sources.map(hash);
@@ -188,7 +188,7 @@ export class TranslationService {
           cache[key] = restored;
           if (restored !== sources[keys.indexOf(key)]) changed = true;
         });
-        if (changed) await writeJsonFile(file, { version: 5, entries: cache });
+        if (changed) await writeJsonFile(file, { version: 6, entries: cache });
       } catch {
         return texts;
       }

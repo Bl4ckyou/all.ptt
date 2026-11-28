@@ -9,6 +9,7 @@ const TOKEN_PATTERNS: RegExp[] = [
   /--[a-zA-Z0-9][a-zA-Z0-9-]*/g,
   /(?<=^|[\s(])-\s+[a-zA-Z0-9][\w.-]*/g,
   /(?<=^|[\s(])-[a-zA-Z0-9][\w.-]*/g,
+  /["'][A-Za-z0-9][A-Za-z0-9._+-]{0,23}["']/g,
   /\{[a-zA-Z0-9_-]+\}/g,
   /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g,
   /\b(?:F16|F32|BF16|FP8|NVFP4)\b/g,
@@ -19,10 +20,19 @@ const COMBINED = new RegExp(
   'g',
 );
 
-const CODE_KIND = 0;
-const URL_KIND = 1;
+const TOKEN_KINDS: TextSegmentKind[] = [
+  'code',
+  'url',
+  'technical',
+  'technical',
+  'technical',
+  'value',
+  'technical',
+  'technical',
+  'technical',
+];
 
-export type TextSegmentKind = 'text' | 'code' | 'url' | 'technical';
+export type TextSegmentKind = 'text' | 'code' | 'url' | 'value' | 'technical';
 
 export interface TextSegment {
   kind: TextSegmentKind;
@@ -46,10 +56,7 @@ export function segmentText(text: string): TextSegment[] {
     const group = TOKEN_PATTERNS.findIndex(
       (_pattern, groupIndex) => match.groups?.[`t${groupIndex}`] !== undefined,
     );
-    segments.push({
-      kind: group === CODE_KIND ? 'code' : group === URL_KIND ? 'url' : 'technical',
-      text: match[0],
-    });
+    segments.push({ kind: TOKEN_KINDS[group] ?? 'technical', text: match[0] });
     last = index + match[0].length;
   }
 

@@ -42,6 +42,17 @@ describe('protectTokens', () => {
     expect(tokens).toEqual([]);
   });
 
+  it('segments quoted enum values and keeps them intact', () => {
+    const segments = segmentText("levels: 'default', 'low' or \"high\".");
+    expect(segments.filter((segment) => segment.kind === 'value').map((segment) => segment.text)).toEqual([
+      "'default'",
+      "'low'",
+      '"high"',
+    ]);
+    const { tokens } = protectTokens("levels: 'default', 'low' or \"high\".");
+    expect(tokens).toEqual(["'default'", "'low'", '"high"']);
+  });
+
   it('protects urls and plain float types', () => {
     const { tokens } = protectTokens('Use f16 or BF16 from https://example.test/model');
     expect([...tokens].sort()).toEqual(['BF16', 'https://example.test/model'].sort());
