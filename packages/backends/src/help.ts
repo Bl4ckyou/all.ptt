@@ -512,9 +512,9 @@ function parseQuantTypes(text: string): Record<number, string> {
   return types;
 }
 
-async function siblingQuantize(binary: string): Promise<string | null> {
+async function siblingQuantize(binary: string, names: string[]): Promise<string | null> {
   const directory = dirname(binary);
-  for (const name of ['llama-quantize', 'llama-quantize.exe']) {
+  for (const name of names) {
     const candidate = join(directory, name);
     try {
       await stat(candidate);
@@ -530,8 +530,9 @@ const quantCache = new Map<string, { mtimeMs: number; types: Record<number, stri
 
 export async function discoverQuantTypes(
   binary: string,
+  quantizeNames: string[] = [],
 ): Promise<Record<number, string> | null> {
-  const quantize = await siblingQuantize(binary);
+  const quantize = await siblingQuantize(binary, quantizeNames);
   if (!quantize) return null;
 
   let mtimeMs: number;

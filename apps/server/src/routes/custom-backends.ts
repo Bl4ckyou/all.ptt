@@ -178,13 +178,18 @@ export function addGithubBackendRoute(context: AppContext): Handler {
       return;
     }
 
-    const binaryName = body.binaryName?.trim() || 'llama-server';
+    const binaryName =
+      body.binaryName?.trim() || context.manifest.defaults.customBinary || '';
+    if (!binaryName) {
+      sendError(res, 400, 'error.bad_request');
+      return;
+    }
     const entry: BackendEntry = {
       label,
       shortLabel: label,
       repo,
       defaultVariant: 'auto',
-      binaries: [...new Set([binaryName, 'llama-server', 'llama-server.exe'])],
+      binaries: [...new Set([binaryName, `${binaryName}.exe`])],
       selection: [
         {
           targets: detectTarget().targets.slice(0, 1),

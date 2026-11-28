@@ -21,7 +21,7 @@ export function openAddBackendModal(actions: Actions, onDone: () => void): void 
   const healthInput = el('input', { class: 'control', attrs: { placeholder: '/health' } });
 
   const repoInput = el('input', { class: 'control', attrs: { placeholder: 'owner/repository' } });
-  const binaryInput = el('input', { class: 'control', value: 'llama-server' });
+  const binaryInput = el('input', { class: 'control' });
   const assetSelect = el('select', { class: 'control' });
   const assets = new Map<string, { tag: string; asset: string }>();
 

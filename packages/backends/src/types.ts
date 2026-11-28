@@ -84,7 +84,7 @@ export interface ResolvedSetting extends SettingDefinition {
 export type SettingValue = string | number | boolean;
 
 export interface LocalBackend {
-  binary: string;
+  binary?: string;
   baseArgs?: string[];
   health?: string;
   modelArg?: string;
@@ -108,12 +108,25 @@ export interface ManifestDefaults {
   cpuOnlyVendors: string[];
   cpuOnly: string;
   gpu: string;
+  local?: LocalBackend;
+  quantizeBinaries?: string[];
+  customBinary?: string;
+}
+
+export interface TranslationManifest {
+  backendIds: string[];
+  repo: string;
+  file: string;
+  alias: string;
+  baseArgs: string[];
+  health?: string;
 }
 
 export interface Manifest {
   defaults: ManifestDefaults;
   settings: SettingsCatalog;
   backends: Record<string, BackendEntry>;
+  translation: TranslationManifest;
 }
 
 export interface ReleaseAsset {

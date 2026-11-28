@@ -589,6 +589,14 @@ await checkI18n(workspaces);
 await checkUiStrings(workspaces);
 await checkDuplication(workspaces);
 const hardcoded = await collectHardcoded(root);
+for (const entry of hardcoded.violations) {
+  report(
+    join(root, entry.file),
+    entry.line,
+    'hardcoded-backend',
+    `${entry.kind} "${entry.value}" must come from data, not code`,
+  );
+}
 
 violations.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 const errors = violations.filter((violation) => violation.severity === 'error');
@@ -609,8 +617,11 @@ if (errors.length > 0) {
   );
   console.log(
     `Backend knowledge: ${hardcoded.summary.flags} flag reference(s) ` +
-      `(${hardcoded.summary.codeOnlyFlags} code-only), ${hardcoded.summary.backends} backend ` +
-      `name(s), ${hardcoded.summary.repositories} repository(ies), ` +
-      `${hardcoded.summary.modelFiles} model file(s). Run \`npm run audit:hardcoded\` for the full view.`,
+      `(${hardcoded.summary.codeOnlyFlags} code-only, ${hardcoded.summary.allowedFlags} allowed), ` +
+      `${hardcoded.summary.backends} backend ` +
+      `name(s), ${hardcoded.summary.binaries} binary name(s), ` +
+      `${hardcoded.summary.repositories} repository(ies), ` +
+      `${hardcoded.summary.modelFiles} model file(s), ${hardcoded.summary.violations} violation(s). ` +
+      `Run \`npm run audit:hardcoded\` for the full view.`,
   );
 }

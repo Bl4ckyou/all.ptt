@@ -22,6 +22,7 @@ if (json) {
 const titles = {
   flag: 'Backend flags',
   backend: 'Backend names',
+  binary: 'Binary names',
   repository: 'Repositories',
   'model-file': 'Model files',
   url: 'URLs',
@@ -30,23 +31,26 @@ const titles = {
 console.log('Hardcoded backend knowledge');
 console.log(
   `${summary.total} reference(s): ${summary.flags} flag(s) ` +
-    `(${summary.codeOnlyFlags} code-only), ${summary.backends} backend name(s), ` +
+    `(${summary.codeOnlyFlags} code-only, ${summary.allowedFlags} allowed), ${summary.violations} violation(s), ` +
+    `${summary.backends} backend name(s), ${summary.binaries} binary name(s), ` +
     `${summary.repositories} repository(ies), ${summary.modelFiles} model file(s), ` +
     `${summary.urls} URL(s).`,
 );
 
-for (const kind of ['flag', 'backend', 'repository', 'model-file', 'url']) {
+for (const kind of ['flag', 'backend', 'binary', 'repository', 'model-file', 'url']) {
   const entries = visible.filter((entry) => entry.kind === kind);
   if (entries.length === 0) continue;
   console.log(`\n${titles[kind]} (${entries.length})`);
   for (const entry of entries) {
     const location = `${entry.file}:${entry.line}`;
     const context = entry.context ? ` · ${entry.context}` : '';
-    console.log(`  ${location.padEnd(58)} ${entry.value.padEnd(32)} ${entry.status}${context}`);
+    const status = entry.allowed ? 'allowed' : entry.status;
+    console.log(`  ${location.padEnd(58)} ${entry.value.padEnd(32)} ${status}${context}`);
   }
 }
 
 console.log(
   '\n"data" = already described in backends.json; "code-only" = only lives in TypeScript; ' +
+    '"allowed" = structural flag listed in scripts/hardcoded-policy.json; ' +
     '"external" = documentation link.',
 );

@@ -7,7 +7,23 @@
       "intel"
     ],
     "cpuOnly": "ik-llama-cpp",
-    "gpu": "llama-cpp"
+    "gpu": "llama-cpp",
+    "local": {
+      "baseArgs": [
+        "-m",
+        "{model}",
+        "--host",
+        "{host}",
+        "--port",
+        "{port}"
+      ],
+      "health": "/health"
+    },
+    "quantizeBinaries": [
+      "llama-quantize",
+      "llama-quantize.exe"
+    ],
+    "customBinary": "llama-server"
   },
   "settings": {
     "context-size": {
@@ -470,5 +486,30 @@
         }
       ]
     }
+  },
+  "translation": {
+    "backendIds": [
+      "llama-cpp",
+      "ik-llama-cpp"
+    ],
+    "repo": "pfnet/plamo-3-translate-0.8b-GGUF",
+    "file": "plamo-3-translate-0.8b-Q4_K_M.gguf",
+    "alias": "ptt-translation",
+    "baseArgs": [
+      "-m",
+      "{model}",
+      "--host",
+      "{host}",
+      "--port",
+      "{port}",
+      "--jinja",
+      "--alias",
+      "{alias}",
+      "--parallel",
+      "{parallel}",
+      "--ctx-size",
+      "{context}"
+    ],
+    "health": "/health"
   }
 }

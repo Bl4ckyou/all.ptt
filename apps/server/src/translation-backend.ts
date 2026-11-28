@@ -10,10 +10,10 @@ import {
   writeJsonFile,
   quantizationOf,
   readGgufSignature,
-  readInstalledStates,
   resolveInstalledBinary,
   scanLocalFiles,
   type RunningBackend,
+  type TranslationManifest,
 } from '@ptt/backends';
 import { isTranslationModel, languageName, type ChatMessage } from '@ptt/core';
 import { OpenAICompatibleProvider } from '@ptt/providers';
@@ -30,10 +30,6 @@ import {
 } from './translation-speed.js';
 
 const PROVIDER_ID = 'ptt-translation';
-const MODEL_ALIAS = 'ptt-translation';
-const PLAMO_REPO = 'pfnet/plamo-3-translate-0.8b-GGUF';
-const PLAMO_FILE = 'plamo-3-translate-0.8b-Q4_K_M.gguf';
-const PLAMO_URL = `https://huggingface.co/${PLAMO_REPO}/resolve/main/${PLAMO_FILE}`;
 
 const GLOSSARY: Record<string, [string, string][]> = {
   fr: [
@@ -144,8 +140,8 @@ function targetLang(locale: string): string {
   return value.split(/[-_]/)[0];
 }
 
-function publicModelPath(root: string): string {
-  return join(root, '.ptt', 'translation', 'plamo-3-translate-0.8b-Q4_K_M.gguf');
+function publicModelPath(root: string, file: string): string {
+  return join(root, '.ptt', 'translation', file);
 }
 
 export async function findTranslationCandidates(
@@ -217,6 +213,7 @@ class NativeTranslator implements Translator {
   constructor(
     private readonly registry: ProviderRegistry,
     private readonly template: boolean,
+    private readonly alias: string,
     private readonly onProgress?: (done: number, total: number) => void,
     private readonly concurrency: () => number = () => 2,
   ) {}
@@ -233,7 +230,7 @@ class NativeTranslator implements Translator {
         for (const chunk of splitForTranslation(text)) {
           let content = '';
           for await (const event of provider.chat({
-            model: MODEL_ALIAS,
+            model: this.alias,
             messages: [{ role: 'user', content: chunk }],
             temperature: 0,
             maxTokens: 768,
@@ -267,9 +264,11 @@ class NativeTranslator implements Translator {
 }
 
 async function downloadToHuggingFaceCache(
+  launch: TranslationManifest,
   onProgress: (done: number, total: number) => void,
 ): Promise<string> {
-  const head = await fetch(PLAMO_URL, { method: 'HEAD', redirect: 'follow' });
+  const url = `https://huggingface.co/${launch.repo}/resolve/main/${launch.file}`;
+  const head = await fetch(url, { method: 'HEAD', redirect: 'follow' });
   if (!head.ok) throw new Error(`download failed: ${head.status}`);
 
   const total = Number(head.headers.get('content-length') ?? 0);
@@ -277,15 +276,15 @@ async function downloadToHuggingFaceCache(
     .replace(/"/g, '')
     .trim();
 
-  const model = await fetch(`https://huggingface.co/api/models/${PLAMO_REPO}`);
-  if (!model.ok) throw new Error(`cannot resolve ${PLAMO_REPO}`);
+  const model = await fetch(`https://huggingface.co/api/models/${launch.repo}`);
+  if (!model.ok) throw new Error(`cannot resolve ${launch.repo}`);
   const revision = ((await model.json()) as { sha?: string }).sha ?? 'main';
 
-  const repoDir = join(huggingFaceHubDir(), `models--${PLAMO_REPO.replace('/', '--')}`);
+  const repoDir = join(huggingFaceHubDir(), `models--${launch.repo.replace('/', '--')}`);
   const blobs = join(repoDir, 'blobs');
   const snapshot = join(repoDir, 'snapshots', revision);
-  const blob = join(blobs, etag || PLAMO_FILE);
-  const target = join(snapshot, PLAMO_FILE);
+  const blob = join(blobs, etag || launch.file);
+  const target = join(snapshot, launch.file);
 
   await mkdir(blobs, { recursive: true });
   await mkdir(snapshot, { recursive: true });
@@ -295,7 +294,7 @@ async function downloadToHuggingFaceCache(
   const existing = await stat(blob).catch(() => null);
   if (!existing || (total > 0 && existing.size !== total)) {
     const temporary = `${blob}.incomplete`;
-    const response = await fetch(PLAMO_URL);
+    const response = await fetch(url);
     if (!response.ok || !response.body) throw new Error(`download failed: ${response.status}`);
 
     const output = createWriteStream(temporary);
@@ -318,7 +317,7 @@ async function downloadToHuggingFaceCache(
   }
 
   try {
-    await symlink(join('..', '..', 'blobs', etag || PLAMO_FILE), target);
+    await symlink(join('..', '..', 'blobs', etag || launch.file), target);
   } catch {
     await rm(target, { force: true });
     await copyFile(blob, target);
@@ -330,6 +329,7 @@ async function downloadToHuggingFaceCache(
 class PromptTranslator implements Translator {
   constructor(
     private readonly registry: ProviderRegistry,
+    private readonly alias: string,
     private readonly onProgress?: (done: number, total: number) => void,
     private readonly concurrency: () => number = () => 2,
   ) {}
@@ -352,7 +352,7 @@ class PromptTranslator implements Translator {
         for (const chunk of splitForTranslation(text)) {
           let content = '';
           for await (const event of provider.chat({
-            model: MODEL_ALIAS,
+            model: this.alias,
             messages: [
               { role: 'system', content: system },
               { role: 'user', content: chunk },
@@ -406,6 +406,7 @@ export class TranslationManager {
     private readonly registry: ProviderRegistry,
     private readonly launcher: BackendLauncher,
     private readonly translator: MutableTranslator,
+    private readonly launch: TranslationManifest,
     private readonly modelDirs: string[] = [],
   ) {
     this.settingsPath = join(root, '.ptt', 'translation.json');
@@ -491,31 +492,19 @@ export class TranslationManager {
   }
 
   private async startBackend(path: string, template: boolean): Promise<void> {
-    const binary = await this.findLlamaBinary();
-    if (!binary) throw new Error('no llama.cpp backend is installed');
+    const binary = await this.findBackendBinary();
+    if (!binary) throw new Error('no translation backend is installed');
 
     if (this.running) this.launcher.stop(this.running.providerId);
     this.running = await this.launcher.launch({
       binary,
       backendId: 'translation',
       modelPath: path,
-      local: {
-        binary: '',
-        baseArgs: [
-          '-m',
-          '{model}',
-          '--host',
-          '{host}',
-          '--port',
-          '{port}',
-          '--jinja',
-          '--alias',
-          MODEL_ALIAS,
-          '--parallel',
-          String(this.speedConfig.maxConcurrency),
-          '--ctx-size',
-          String(totalContext(this.speedConfig)),
-        ],
+      local: { baseArgs: this.launch.baseArgs, health: this.launch.health },
+      vars: {
+        alias: this.launch.alias,
+        parallel: String(this.speedConfig.maxConcurrency),
+        context: String(totalContext(this.speedConfig)),
       },
     });
 
@@ -530,11 +519,13 @@ export class TranslationManager {
       ? new NativeTranslator(
           this.registry,
           true,
+          this.launch.alias,
           (done, total) => this.updateProgress(done, total),
           () => this.concurrency(),
         )
       : new PromptTranslator(
           this.registry,
+          this.launch.alias,
           (done, total) => this.updateProgress(done, total),
           () => this.concurrency(),
         );
@@ -555,7 +546,7 @@ export class TranslationManager {
       return this.status();
     }
 
-    const destination = publicModelPath(this.root);
+    const destination = publicModelPath(this.root, this.launch.file);
     this.state = { status: 'downloading', progress: 0, total: 0 };
 
     void (async () => {
@@ -571,7 +562,7 @@ export class TranslationManager {
         return;
       }
 
-      const modelPath = await downloadToHuggingFaceCache((done, total) => {
+      const modelPath = await downloadToHuggingFaceCache(this.launch, (done, total) => {
         this.state = { status: 'downloading', progress: done, total };
       });
       clearModelScanCache();
@@ -631,17 +622,10 @@ export class TranslationManager {
     }
   }
 
-  private async findLlamaBinary(): Promise<string | null> {
-    for (const id of ['llama-cpp', 'ik-llama-cpp']) {
+  private async findBackendBinary(): Promise<string | null> {
+    for (const id of this.launch.backendIds) {
       const resolved = await resolveInstalledBinary(this.root, id);
       if (resolved) return resolved.record.binary;
-    }
-
-    const states = await readInstalledStates(this.root);
-    for (const state of Object.values(states)) {
-      for (const variant of Object.values(state.variants)) {
-        if (/llama-server(\.exe)?$/i.test(variant.binary)) return variant.binary;
-      }
     }
     return null;
   }

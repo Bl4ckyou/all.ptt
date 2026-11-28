@@ -34,7 +34,11 @@ describe('BackendLauncher logs', () => {
       let error: unknown;
       const started = Date.now();
       try {
-        await launcher.launch({ binary: join(root, 'missing-server'), modelPath: join(root, 'model.gguf') });
+        await launcher.launch({
+          binary: join(root, 'missing-server'),
+          modelPath: join(root, 'model.gguf'),
+          local: { baseArgs: ['--model', '{model}'] },
+        });
       } catch (caught) {
         error = caught;
       }

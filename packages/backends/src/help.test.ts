@@ -303,7 +303,7 @@ describe('discoverQuantTypes', () => {
       );
       await chmod(quantize, 0o755);
 
-      const types = await discoverQuantTypes(join(directory, 'llama-server'));
+      const types = await discoverQuantTypes(join(directory, 'llama-server'), ['llama-quantize']);
       expect(types?.[135]).toBe('Q6_0');
       expect(types?.[12]).toBe('Q3_K');
     } finally {

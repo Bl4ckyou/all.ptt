@@ -19,6 +19,7 @@ export interface LaunchOptions {
   extraArgs?: string[];
   local?: LocalBackend;
   binary?: string;
+  vars?: Record<string, string>;
 }
 
 export type BackendLogStream = 'system' | 'stdout' | 'stderr';
@@ -219,17 +220,20 @@ export class BackendLauncher {
     const port = options.port ?? (await findFreePort());
     const providerId = `local-${port}`;
 
-    const context = { model: options.modelPath, host: '127.0.0.1', port: String(port) };
-    const template = options.local?.baseArgs ?? [
-      options.local?.modelArg || '-m',
-      '{model}',
-      '--host',
-      '{host}',
-      '--port',
-      '{port}',
-    ];
+    const context: Record<string, string> = {
+      model: options.modelPath,
+      host: '127.0.0.1',
+      port: String(port),
+      ...(options.vars ?? {}),
+    };
+    const template = options.local?.baseArgs;
+    if (!template || template.length === 0) {
+      throw new Error('backend has no launch template');
+    }
     const args = [
-      ...template.map((arg) => arg.replace(/\{(\w+)\}/g, (_match, key: string) => context[key as keyof typeof context] ?? '')),
+      ...template.map((arg) =>
+        arg.replace(/\{(\w+)\}/g, (_match, key: string) => context[key] ?? ''),
+      ),
       ...(options.extraArgs ?? []),
     ];
 

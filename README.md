@@ -362,5 +362,7 @@ UI polish, or bug reports. Keep the existing principles in mind:
 
 - one file per responsibility;
 - short comments, in English;
-- no hardcoded backend names or flags when `backends.json` can describe them;
+- no hardcoded backend names, binaries, repositories, model files or flags:
+  they belong in `backends.json`; structural tooling flags (e.g. `--help`) go
+  in `scripts/hardcoded-policy.json`. The architecture check fails otherwise;
 - every new user-facing string translated in every supported locale.

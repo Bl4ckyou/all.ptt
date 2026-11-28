@@ -13,6 +13,7 @@ export type {
   SettingMapping,
   SettingType,
   SettingValue,
+  TranslationManifest,
   SettingsCatalog,
   SyncRecord,
   SyncResult,

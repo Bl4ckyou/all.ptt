@@ -316,7 +316,7 @@ export function launchBackendRoute(context: AppContext): Handler {
         modelPath: body.modelPath,
         port: body.port,
         extraArgs,
-        local: backend?.local,
+        local: backend?.local ?? context.manifest.defaults.local,
       });
 
       context.registry.add(

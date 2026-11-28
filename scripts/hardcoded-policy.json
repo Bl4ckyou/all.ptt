@@ -1,0 +1,7 @@
+{
+  "$comment": "Structural/tooling flags that are not backend knowledge. Anything else hardcoded in TypeScript fails the architecture check.",
+  "flags": {
+    "--help": "universal CLI introspection flag",
+    "--showproductname": "rocm-smi hardware detection flag"
+  }
+}

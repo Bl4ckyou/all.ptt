@@ -59,6 +59,7 @@ function dataLayers(manifest) {
   const flags = new Set();
   const names = new Set();
   const repos = new Set();
+  const binaries = new Set();
 
   const visit = (value) => {
     if (typeof value === 'string') {
@@ -74,18 +75,23 @@ function dataLayers(manifest) {
     }
   };
 
+  const defaults = manifest.defaults ?? {};
+  if (typeof defaults.customBinary === 'string') binaries.add(defaults.customBinary);
+  for (const name of defaults.quantizeBinaries ?? []) binaries.add(name);
+
   for (const [id, backend] of Object.entries(backends)) {
     names.add(id);
     if (typeof backend === 'object' && backend) {
       if (backend.label) names.add(backend.label);
       if (backend.shortLabel) names.add(backend.shortLabel);
       if (backend.repo) repos.add(backend.repo);
+      for (const name of backend.binaries ?? []) binaries.add(name);
       visit(backend);
     }
   }
   visit(manifest.settings ?? {});
 
-  return { flags, names, repos };
+  return { flags, names, repos, binaries };
 }
 
 /**
@@ -96,6 +102,10 @@ function dataLayers(manifest) {
 export async function collectHardcoded(root) {
   const manifest = JSON.parse(await readFile(join(root, 'backends.json'), 'utf8'));
   const data = dataLayers(manifest);
+  const policy = JSON.parse(
+    await readFile(join(root, 'scripts/hardcoded-policy.json'), 'utf8'),
+  );
+  const allowedFlags = policy.flags ?? {};
 
   const files = [];
   await collect(join(root, 'packages'), files);
@@ -137,10 +147,14 @@ export async function collectHardcoded(root) {
               line,
               context,
               status: data.flags.has(value) ? 'data' : 'code-only',
+              allowed: Boolean(allowedFlags[value]),
             });
           }
           if (data.names.has(value)) {
             add({ kind: 'backend', value, file: where, line, context, status: 'data' });
+          }
+          if (data.binaries.has(value)) {
+            add({ kind: 'binary', value, file: where, line, context, status: 'data' });
           }
           if (data.repos.has(value)) {
             add({ kind: 'repository', value, file: where, line, context, status: 'data' });
@@ -172,15 +186,29 @@ export async function collectHardcoded(root) {
       a.value.localeCompare(b.value),
   );
 
+  const violations = findings.filter(
+    (entry) =>
+      entry.kind === 'backend' ||
+      entry.kind === 'binary' ||
+      entry.kind === 'repository' ||
+      entry.kind === 'model-file' ||
+      (entry.kind === 'flag' && !entry.allowed),
+  );
+
   const summary = {
     total: findings.length,
+    violations: violations.length,
     flags: findings.filter((entry) => entry.kind === 'flag').length,
-    codeOnlyFlags: findings.filter((entry) => entry.kind === 'flag' && entry.status === 'code-only').length,
+    codeOnlyFlags: findings.filter(
+      (entry) => entry.kind === 'flag' && entry.status === 'code-only' && !entry.allowed,
+    ).length,
+    allowedFlags: findings.filter((entry) => entry.kind === 'flag' && entry.allowed).length,
     backends: findings.filter((entry) => entry.kind === 'backend').length,
+    binaries: findings.filter((entry) => entry.kind === 'binary').length,
     repositories: findings.filter((entry) => entry.kind === 'repository').length,
     modelFiles: findings.filter((entry) => entry.kind === 'model-file').length,
     urls: findings.filter((entry) => entry.kind === 'url').length,
   };
 
-  return { findings, summary };
+  return { findings, violations, summary };
 }

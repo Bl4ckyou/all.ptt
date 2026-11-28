@@ -20,7 +20,7 @@ const defaults: AppConfig = {
   host: '127.0.0.1',
   port: 4750,
   providers: [
-    { id: 'llama-cpp', kind: 'llama-cpp', baseUrl: 'http://127.0.0.1:8080/v1' },
+    { id: 'local', kind: 'openai-compatible', baseUrl: 'http://127.0.0.1:8080/v1' },
   ],
   backendRoot: process.cwd(),
   modelDirs: [],

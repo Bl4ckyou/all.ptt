@@ -25,14 +25,15 @@ if (config.translation) {
   translator.inner = new ProviderTranslator(registry, config.translation);
 }
 const translation = new TranslationService(config.backendRoot, translator);
+const manifest = loadManifest();
 const translationManager = new TranslationManager(
   config.backendRoot,
   registry,
   launcher,
   translator,
+  manifest.translation,
   config.modelDirs,
 );
-const manifest = loadManifest();
 const custom = await readCustomBackends(config.backendRoot);
 for (const [id, backend] of Object.entries(custom.backends)) {
   manifest.backends[id] = backend;
