@@ -207,7 +207,7 @@ function makeOption(longs: string[], metavar: string): HelpOption | null {
 
   const negated = !positive && !!negative;
   const id = flag.replace(/^--/, '').replace(/^no-/, '');
-  if (!id || SKIP.has(id)) return null;
+  if (!id || SKIP.has(id) || flag.includes('*')) return null;
 
   const choices = metavar ? enumChoices(metavar) : null;
   const kind = !metavar ? 'boolean' : choices ? 'enum' : looksNumber(metavar) ? 'number' : 'string';
@@ -311,8 +311,11 @@ function sectionCategory(section: string | undefined): SettingCategory | null {
 // flag and is either padded (aligned description), uses the "flag: desc"
 // form, or contains only flags/metavars. Descriptions that happen to mention
 // a flag (e.g. "implies --logit-bias EOS-inf)") are not option lines.
-function looksLikeOptionLine(content: string): boolean {
+function looksLikeOptionLine(content: string, indent: number): boolean {
   if (!/^--?[a-zA-Z]/.test(content)) return false;
+  // Wrapped descriptions are indented under the option column. llama.cpp and
+  // ik_llama.cpp options themselves stay at 0-9 columns.
+  if (indent > 12) return false;
   if (/ {2,}/.test(content)) return true;
   if (/^-{1,2}[a-zA-Z][\w-]*(?:\s+[A-Z][\w<>|.,-]*)?:/.test(content)) return true;
   const spec = content.replace(/^--?[a-zA-Z][\w-]*/, '').trim();
@@ -323,7 +326,7 @@ function looksLikeOptionLine(content: string): boolean {
     (token) =>
       token.startsWith('-') ||
       /^\([\w|,.:=-]*\)$/.test(token) ||
-      /^[A-Z][A-Z0-9_<>|.,:=\[\]-]*$/.test(token),
+      /^[A-Za-z0-9_<>|.,:=\[\]-]+$/.test(token),
   );
 }
 
@@ -370,7 +373,7 @@ export function parseHelpOptions(text: string): HelpOption[] {
       return;
     }
 
-    if (!looksLikeOptionLine(content)) {
+    if (!looksLikeOptionLine(content, indent)) {
       if (current.length > 0) description.push(content);
       return;
     }

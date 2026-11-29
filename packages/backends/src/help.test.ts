@@ -116,6 +116,58 @@ describe('parseHelpOptions', () => {
     expect(options[0]?.choices).toBeUndefined();
   });
 
+  it('keeps aliased options with mixed-case metavars separate', () => {
+    const options = parseHelpOptions(
+      [
+        '-fitt, --fit-target MiB0,MiB1,MiB2,...',
+        '                                        target margin per device',
+        '--spec-draft-cpu-mask, -Cd, --cpu-mask-draft M',
+        '                                        Draft model CPU affinity mask (default:',
+        '                                        same as --cpu-mask)',
+        '--spec-draft-cpu-range, -Crd, --cpu-range-draft lo-hi',
+        '                                        Ranges of CPUs',
+        '--spec-draft-cpu-strict, --cpu-strict-draft <0|1>',
+        '                                        Use strict CPU placement',
+      ].join('\n'),
+    );
+    const byId = new Map(options.map((option) => [option.id, option]));
+    expect(byId.get('fit-target')).toMatchObject({
+      flag: '--fit-target',
+      metavar: 'MiB0,MiB1,MiB2,...',
+    });
+    expect(byId.get('spec-draft-cpu-mask')?.description).toContain('same as --cpu-mask');
+    expect(byId.get('spec-draft-cpu-range')).toMatchObject({ flag: '--spec-draft-cpu-range' });
+    expect(byId.get('spec-draft-cpu-strict')).toMatchObject({ flag: '--spec-draft-cpu-strict' });
+  });
+
+  it('does not turn a wrapped --flag) into a new option', () => {
+    const options = parseHelpOptions(
+      [
+        '--threads N                            number of threads',
+        '                                        (default: same as',
+        '                                        --threads)',
+        '--next N                               next option',
+      ].join('\n'),
+    );
+    const byId = new Map(options.map((option) => [option.id, option]));
+    expect(byId.has('threads)')).toBe(false);
+    expect(byId.get('threads')?.description).toContain('same as --threads)');
+    expect(byId.get('next')).toMatchObject({ kind: 'number' });
+  });
+
+  it('ignores removed wildcard examples but keeps them in the description', () => {
+    const options = parseHelpOptions(
+      [
+        '--spec-ngram-size-n N                  the argument has been removed. use the respective',
+        '                                        --spec-ngram-*-size-n or --spec-ngram-mod-n-match',
+      ].join('\n'),
+    );
+    expect(options.every((option) => !option.flag.includes('*'))).toBe(true);
+    expect(options.find((option) => option.id === 'spec-ngram-size-n')?.description).toContain(
+      '--spec-ngram-*-size-n',
+    );
+  });
+
   it('parses deeply indented option blocks (ik_llama.cpp style)', () => {
     const options = parseHelpOptions(
       [

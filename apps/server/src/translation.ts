@@ -204,8 +204,12 @@ export class TranslationService {
           if (!output.trim()) return;
           const restored = restoreTokens(output, value.tokens);
           if (restored === null) return;
+          const source = sources[keys.indexOf(key)] ?? '';
+          // Never persist an English fallback (or any unchanged text) in the
+          // target-locale cache: it would stay frozen even after "Translate".
+          if (restored.trim() === source.trim()) return;
           cache[key] = restored;
-          if (restored !== sources[keys.indexOf(key)]) changed = true;
+          changed = true;
         });
       } catch {
         if (changed) {

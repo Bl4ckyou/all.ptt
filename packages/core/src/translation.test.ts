@@ -52,6 +52,16 @@ describe('protectTokens', () => {
     expect(restoreTokens(masked, tokens)).toBe(text);
   });
 
+  it('splits a flag followed by a closing parenthesis exactly once', () => {
+    const segments = segmentText('same as --threads)');
+    expect(segments.map((segment) => [segment.kind, segment.text])).toEqual([
+      ['text', 'same as '],
+      ['technical', '--threads'],
+      ['text', ')'],
+    ]);
+    expect(roundTrip('same as --threads)')).toBe('same as --threads)');
+  });
+
   it('segments quoted enum values and keeps them intact', () => {
     const segments = segmentText("levels: 'default', 'low' or \"high\".");
     expect(segments.filter((segment) => segment.kind === 'value').map((segment) => segment.text)).toEqual([

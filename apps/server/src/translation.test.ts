@@ -166,6 +166,23 @@ describe('TranslationService', () => {
     expect(stored.entries[legacyKey]).toBe('Ancienne traduction');
   });
 
+  it('does not cache English fallback entries when a batch also has real translations', async () => {
+    const root = await workspace();
+    const translator = new FakeTranslator((texts) =>
+      texts.map((text) => (text === 'Hello' ? 'Hello' : `FR ${text}`)),
+    );
+    const service = new TranslationService(root, translator);
+
+    await expect(service.translate(['Hello', 'World'], 'fr')).resolves.toEqual([
+      'Hello',
+      'FR World',
+    ]);
+
+    const key = createHash('sha256').update('Hello').digest('hex').slice(0, 32);
+    const stored = JSON.parse(await readFile(join(root, '.ptt', 'translations', 'fr.json'), 'utf8'));
+    expect(stored.entries[key]).toBeUndefined();
+  });
+
   it('does not cache empty translations', async () => {
     const translator = new FakeTranslator(() => ['']);
     const service = new TranslationService(await workspace(), translator);
