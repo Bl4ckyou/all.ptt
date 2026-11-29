@@ -49,8 +49,11 @@ try {
   Write-Host "Downloading all.ptt $Version..."
   $Download = Join-Path $Temp $Asset
   Invoke-WebRequest "$BaseUrl/$Asset" -OutFile $Download
-  $Sums = (Invoke-WebRequest "$BaseUrl/SHA256SUMS").Content -split "`n"
-  $Line = $Sums | Where-Object { $_ -match "\s+\*?$([regex]::Escape($Asset))$" } | Select-Object -First 1
+  $Sums = (Invoke-RestMethod "$BaseUrl/SHA256SUMS") -split "`r?`n"
+  $Line = $Sums |
+    ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -match "\s+\*?$([regex]::Escape($Asset))$" } |
+    Select-Object -First 1
   if (-not $Line) { throw "No checksum for $Asset." }
   $Expected = ($Line -split '\s+')[0].ToLowerInvariant()
   $Actual = (Get-FileHash $Download -Algorithm SHA256).Hash.ToLowerInvariant()
