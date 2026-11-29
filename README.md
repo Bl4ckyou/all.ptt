@@ -292,7 +292,8 @@ irm https://github.com/Bl4ckyou/all.ptt/releases/latest/download/install.ps1 | i
 
 The installer detects the platform, downloads the latest release, verifies its
 SHA-256 checksum, installs in user space (no administrator), adds a Start Menu
-or desktop entry, and prints how to launch it. It does not need Node, npm or a
+or desktop entry, and prints how to launch it. Set `PTT_VERSION=v0.1.1` to pin
+a specific release. It does not need Node, npm or a
 repository. To remove it:
 
 ```bash
@@ -315,9 +316,9 @@ $install = [scriptblock]::Create((irm https://github.com/Bl4ckyou/all.ptt/releas
 | Windows x64 | `ptt-<version>-windows-x64.exe` |
 
 ```bash
-sha256sum ptt-0.1.0-linux-x64   # compare with SHA256SUMS
-chmod +x ptt-0.1.0-linux-x64
-./ptt-0.1.0-linux-x64
+sha256sum ptt-0.1.1-linux-x64   # compare with SHA256SUMS
+chmod +x ptt-0.1.1-linux-x64
+./ptt-0.1.1-linux-x64
 ```
 
 Then open <http://127.0.0.1:4750>. Use `--open` to open the browser
@@ -385,7 +386,7 @@ matches `package.json`, builds each target on its native OS, signs it when the
 corresponding secrets exist, and publishes the GitHub release:
 
 ```bash
-git tag v0.1.0
+git tag v0.1.1
 git push origin master --tags
 ```
 
