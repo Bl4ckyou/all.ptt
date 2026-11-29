@@ -127,7 +127,9 @@ translated on demand. In **Manage → Advanced → Raw binary options**:
   so other projects can reuse it and it is found automatically next time.
 - Or point to any local GGUF translation model.
 - Translations are cached per language under `.ptt/translations/`; only new
-  options are translated after an update.
+  options are translated after an update. Caches from older versions are
+  migrated: entries are keyed by source text and remain usable instead of being
+  discarded on a version bump.
 
 You can also configure a provider/model explicitly:
 

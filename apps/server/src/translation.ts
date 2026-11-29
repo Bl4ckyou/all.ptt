@@ -27,8 +27,24 @@ export interface TranslationConfig {
   model: string;
 }
 
+export const TRANSLATION_CACHE_VERSION = 6;
+
 function hash(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 32);
+}
+
+function readCache(stored: { version?: number; entries?: Record<string, unknown> } | null): {
+  entries: Record<string, string>;
+  migrated: boolean;
+} {
+  const entries: Record<string, string> = {};
+  for (const [key, value] of Object.entries(stored?.entries ?? {})) {
+    if (typeof value === 'string' && value.trim()) entries[key] = value;
+  }
+  return {
+    entries,
+    migrated: Boolean(stored && stored.version !== TRANSLATION_CACHE_VERSION),
+  };
 }
 
 function cacheKey(locale: string): string {
@@ -140,10 +156,10 @@ export class TranslationService {
     if (baseLanguage(locale) === 'en' || texts.length === 0) {
       return { translated: texts.length, total: texts.length };
     }
-    const stored = await readJsonFile<{ version?: number; entries?: Record<string, string> }>(
+    const stored = await readJsonFile<{ version?: number; entries?: Record<string, unknown> }>(
       cachePath(this.root, locale),
     );
-    const cache = stored?.version === 6 ? (stored.entries ?? {}) : {};
+    const { entries: cache } = readCache(stored);
     const translated = texts
       .map((text) => splitEnv(text).clean)
       .map(hash)
@@ -159,8 +175,8 @@ export class TranslationService {
 
   private async run(texts: string[], locale: string, ready: boolean): Promise<string[]> {
     const file = cachePath(this.root, locale);
-    const stored = await readJsonFile<{ version?: number; entries?: Record<string, string> }>(file);
-    const cache = stored?.version === 6 ? (stored.entries ?? {}) : {};
+    const stored = await readJsonFile<{ version?: number; entries?: Record<string, unknown> }>(file);
+    const { entries: cache, migrated } = readCache(stored);
     const split = texts.map(splitEnv);
     const sources = split.map((entry) => entry.clean);
     const keys = sources.map(hash);
@@ -172,6 +188,10 @@ export class TranslationService {
       }
     });
 
+    // A cache from an older version is kept in place: its entries are keyed by
+    // source text, so they stay usable and are rewritten with the new version.
+    let changed = migrated && Object.keys(cache).length > 0;
+
     if (ready && pending.size > 0) {
       const entries = [...pending.entries()];
       try {
@@ -179,7 +199,6 @@ export class TranslationService {
           entries.map(([, value]) => value.masked),
           locale,
         );
-        let changed = false;
         entries.forEach(([key, value], index) => {
           const output = translated[index] ?? '';
           if (!output.trim()) return;
@@ -188,10 +207,16 @@ export class TranslationService {
           cache[key] = restored;
           if (restored !== sources[keys.indexOf(key)]) changed = true;
         });
-        if (changed) await writeJsonFile(file, { version: 6, entries: cache });
       } catch {
+        if (changed) {
+          await writeJsonFile(file, { version: TRANSLATION_CACHE_VERSION, entries: cache });
+        }
         return texts;
       }
+    }
+
+    if (changed) {
+      await writeJsonFile(file, { version: TRANSLATION_CACHE_VERSION, entries: cache });
     }
 
     return texts.map((text, index) => {

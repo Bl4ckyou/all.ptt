@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -134,24 +135,35 @@ describe('TranslationService', () => {
     });
   });
 
-  it('ignores legacy cache versions for coverage', async () => {
+  it('reuses and migrates usable entries from older cache versions', async () => {
     const root = await workspace();
-    const translator = new FakeTranslator();
-    const service = new TranslationService(root, translator);
-    await service.translate(['Hello'], 'fr');
+    const key = createHash('sha256').update('Hello').digest('hex').slice(0, 32);
+    const legacyKey = 'legacy-unmatched-source';
 
     await (await import('node:fs/promises')).mkdir(join(root, '.ptt', 'translations'), {
       recursive: true,
     });
     await writeFile(
       join(root, '.ptt', 'translations', 'fr.json'),
-      JSON.stringify({ version: 3, entries: { anything: 'nope' } }),
+      JSON.stringify({
+        version: 3,
+        entries: { [key]: 'Bonjour', [legacyKey]: 'Ancienne traduction' },
+      }),
     );
 
+    const translator = new FakeTranslator();
+    const service = new TranslationService(root, translator);
     await expect(service.coverage(['Hello'], 'fr')).resolves.toEqual({
-      translated: 0,
+      translated: 1,
       total: 1,
     });
+    await expect(service.translate(['Hello'], 'fr')).resolves.toEqual(['Bonjour']);
+    expect(translator.calls).toHaveLength(0);
+
+    const stored = JSON.parse(await readFile(join(root, '.ptt', 'translations', 'fr.json'), 'utf8'));
+    expect(stored.version).toBe(6);
+    expect(stored.entries[key]).toBe('Bonjour');
+    expect(stored.entries[legacyKey]).toBe('Ancienne traduction');
   });
 
   it('does not cache empty translations', async () => {
