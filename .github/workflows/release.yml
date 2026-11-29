@@ -83,7 +83,7 @@ jobs:
         if: runner.os == 'macOS' && env.APPLE_CERTIFICATE != ''
         run: |
           CERT="$RUNNER_TEMP/cert.p12"
-          echo "$APPLE_CERTIFICATE" | base64 --decode > "$CERT"
+          echo "$APPLE_CERTIFICATE" | base64 -d > "$CERT"
           KEYCHAIN="$RUNNER_TEMP/all-ptt.keychain"
           security create-keychain -p actions "$KEYCHAIN"
           security unlock-keychain -p actions "$KEYCHAIN"

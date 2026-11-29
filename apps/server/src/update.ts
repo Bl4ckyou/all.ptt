@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { chmod, rename, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { chmod, readdir, rename, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -172,7 +171,11 @@ async function expectedHash(url: string, asset: string, request: typeof fetch): 
 
 export async function downloadUpdate(
   info: UpdateInfo,
-  options: { fetchImpl?: typeof fetch; onProgress?: (done: number, total: number) => void } = {},
+  options: {
+    fetchImpl?: typeof fetch;
+    onProgress?: (done: number, total: number) => void;
+    destination?: string;
+  } = {},
 ): Promise<string> {
   if (!info.available || !info.asset || !info.assetUrl || !info.checksumsUrl) {
     throw new Error('no update available');
@@ -184,10 +187,10 @@ export async function downloadUpdate(
   if (!response.ok || !response.body) throw new Error(`download failed: ${response.status}`);
 
   const total = Number(response.headers.get('content-length')) || 0;
-  const destination = join(
-    tmpdir(),
-    `ptt-update-${randomUUID()}${info.asset.endsWith('.exe') ? '.exe' : ''}`,
-  );
+  const suffix = info.asset.endsWith('.exe') ? '.exe' : '';
+  const destination =
+    options.destination ??
+    join(dirname(process.execPath), `.ptt-update-${randomUUID()}${suffix}`);
   const hash = createHash('sha256');
   let done = 0;
   const meter = new Transform({
@@ -203,7 +206,7 @@ export async function downloadUpdate(
     const body = Readable.fromWeb(
       response.body as unknown as import('node:stream/web').ReadableStream<Uint8Array>,
     );
-    await pipeline(body, meter, createWriteStream(destination));
+    await pipeline(body, meter, createWriteStream(destination, { mode: 0o700 }));
   } catch (error) {
     await rm(destination, { force: true });
     throw error;
@@ -253,6 +256,13 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
 
 export async function cleanupOldBinary(): Promise<void> {
   await rm(`${process.execPath}.old`, { force: true }).catch(() => undefined);
+  const directory = dirname(process.execPath);
+  const entries = await readdir(directory).catch(() => []);
+  await Promise.all(
+    entries
+      .filter((entry) => entry.startsWith('.ptt-update-'))
+      .map((entry) => rm(join(directory, entry), { force: true }).catch(() => undefined)),
+  );
 }
 
 export async function applyUpdate(

@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   assetName,
@@ -124,7 +127,10 @@ describe('downloadUpdate', () => {
       return new Response(content);
     }) as typeof fetch;
 
-    const file = await downloadUpdate(info, { fetchImpl });
+    const file = await downloadUpdate(info, {
+      fetchImpl,
+      destination: join(tmpdir(), `ptt-update-test-${randomUUID()}`),
+    });
     files.push(file);
     await expect(readFile(file)).resolves.toEqual(content);
   });
@@ -147,6 +153,11 @@ describe('downloadUpdate', () => {
       return new Response('corrupted');
     }) as typeof fetch;
 
-    await expect(downloadUpdate(info, { fetchImpl })).rejects.toThrow('checksum');
+    await expect(
+      downloadUpdate(info, {
+        fetchImpl,
+        destination: join(tmpdir(), `ptt-update-test-${randomUUID()}`),
+      }),
+    ).rejects.toThrow('checksum');
   });
 });

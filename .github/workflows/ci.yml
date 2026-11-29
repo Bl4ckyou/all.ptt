@@ -33,7 +33,21 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: $null = [scriptblock]::Create((Get-Content install.ps1 -Raw))
-      - name: Build and smoke-test a standalone binary
+      - name: Build a standalone binary
+        shell: bash
         run: |
-          npm run build:binary
-          node scripts/smoke-binary.mjs
+          output=$(npm run build:binary 2>&1) || {
+            echo "::error::binary build failed: $(printf '%s' "$output" | tail -4 | tr '\n' ' ')"
+            printf '%s\n' "$output"
+            exit 1
+          }
+          printf '%s\n' "$output"
+      - name: Smoke-test the standalone binary
+        shell: bash
+        run: |
+          output=$(node scripts/smoke-binary.mjs 2>&1) || {
+            echo "::error::binary smoke test failed: $(printf '%s' "$output" | tail -4 | tr '\n' ' ')"
+            printf '%s\n' "$output"
+            exit 1
+          }
+          printf '%s\n' "$output"
