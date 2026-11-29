@@ -579,8 +579,28 @@ async function checkDuplication(workspaces) {
   }
 }
 
+async function checkReadme() {
+  const text = await readFile(join(root, 'README.md'), 'utf8');
+  const seen = new Map();
+  for (const match of text.matchAll(/^(#{2,3})\s+(.+)$/gm)) {
+    const key = `${match[1].length}:${match[2].trim()}`;
+    const line = text.slice(0, match.index).split('\n').length;
+    if (seen.has(key)) {
+      report(
+        join(root, 'README.md'),
+        line,
+        'duplicate-heading',
+        `heading "${match[2].trim()}" already appears on line ${seen.get(key)}`,
+      );
+    } else {
+      seen.set(key, line);
+    }
+  }
+}
+
 const workspaces = await findWorkspaces();
 workspacePackages = new Map(workspaces.map((workspace) => [workspace.packageJson.name, workspace]));
+await checkReadme();
 await checkImports(workspaces);
 await checkScriptImports();
 await checkLifecycleHooks(workspaces);
