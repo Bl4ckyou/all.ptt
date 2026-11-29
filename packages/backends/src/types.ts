@@ -93,6 +93,9 @@ export interface LocalBackend {
   health?: string;
   modelArg?: string;
   env?: Record<string, string>;
+  strategy?: 'process' | 'managed';
+  stopArgs?: string[];
+  readyTimeoutMs?: number;
 }
 
 export interface BackendEntry {

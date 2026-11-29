@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendLauncher, BackendLaunchError, formatCommand } from './launch.js';
+import { BackendLauncher, BackendLaunchError, findFreePort, formatCommand } from './launch.js';
 
 const temporaryDirectories: string[] = [];
 
@@ -87,6 +87,49 @@ describe('BackendLauncher logs', () => {
       expect(snapshot?.command).toContain('/bin/sh');
       expect(snapshot?.lines.map((line) => line.text)).toContain('boom: missing model');
       expect(launcher.history().map((entry) => entry.providerId)).toContain(providerId);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps a managed backend alive after its start command exits',
+    async () => {
+      const root = await workspace();
+      const launcher = new BackendLauncher(root);
+      const pidFile = join(root, 'server.pid');
+      const port = await findFreePort(18100, 18140);
+
+      try {
+        const run = await launcher.launch({
+          binary: '/bin/sh',
+          modelPath: join(root, 'model.gguf'),
+          port,
+          local: {
+            strategy: 'managed',
+            health: '/',
+            readyTimeoutMs: 10_000,
+            baseArgs: [
+              '-c',
+              `python3 -m http.server ${port} --bind 127.0.0.1 >/dev/null 2>&1 & echo $! > ${pidFile}; exit 0`,
+            ],
+            stopArgs: ['-c', `kill $(cat ${pidFile}) 2>/dev/null || true`],
+          },
+        });
+
+        expect(run.managed).toBe(true);
+        const response = await fetch(`http://127.0.0.1:${port}/`);
+        expect(response.ok).toBe(true);
+        expect(launcher.list()).toHaveLength(1);
+
+        expect(launcher.stop(run.providerId)).toBe(true);
+        expect(launcher.list()).toHaveLength(0);
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await expect(
+          fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1_000) }),
+        ).rejects.toThrow();
+      } finally {
+        launcher.stopAll();
+        await rm(pidFile, { force: true });
+      }
     },
   );
 

@@ -9,6 +9,7 @@ export interface RunningBackend {
   port: number;
   modelPath: string;
   startedAt: string;
+  managed: boolean;
   log: string[];
 }
 
@@ -75,8 +76,12 @@ interface ProcessEntry {
   port: number;
   modelPath: string;
   startedAt: string;
+  binary: string;
   child: ChildProcess;
   entry: LogEntry;
+  managed: boolean;
+  stopArgs?: string[];
+  env: Record<string, string>;
 }
 
 const MAX_LOG_LINES = 2_000;
@@ -105,13 +110,19 @@ async function waitForHealth(
   healthPath = '/health',
   timeoutMs = 120_000,
   failure?: () => Error | null,
+  managed = false,
 ): Promise<void> {
   const path = healthPath.startsWith('/') ? healthPath : `/${healthPath}`;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const error = failure?.();
     if (error) throw error;
-    if (child.exitCode !== null) throw new Error('backend exited before becoming ready');
+    if (child.exitCode !== null) {
+      if (!managed) throw new Error('backend exited before becoming ready');
+      if (child.exitCode !== 0) {
+        throw new Error(`managed start command exited with code ${child.exitCode}`);
+      }
+    }
     try {
       const response = await fetch(`http://127.0.0.1:${port}${path}`);
       if (response.ok) return;
@@ -148,6 +159,7 @@ export class BackendLauncher {
       port: entry.port,
       modelPath: entry.modelPath,
       startedAt: entry.startedAt,
+      managed: entry.managed,
       log: entry.entry.lines.map((line) => line.text),
     }));
   }
@@ -218,6 +230,7 @@ export class BackendLauncher {
       : await resolveInstalledBinary(this.root, options.backendId);
     if (!resolved) throw new Error('no installed backend binary found');
 
+    const managed = options.local?.strategy === 'managed';
     const port = options.port ?? (await findFreePort());
     const providerId = `local-${port}`;
 
@@ -231,12 +244,10 @@ export class BackendLauncher {
     if (!template || template.length === 0) {
       throw new Error('backend has no launch template');
     }
-    const args = [
-      ...template.map((arg) =>
-        arg.replace(/\{(\w+)\}/g, (_match, key: string) => context[key] ?? ''),
-      ),
-      ...(options.extraArgs ?? []),
-    ];
+    const render = (arg: string): string =>
+      arg.replace(/\{(\w+)\}/g, (_match, key: string) => context[key] ?? '');
+    const args = [...template.map(render), ...(options.extraArgs ?? [])];
+    const stopArgs = options.local?.stopArgs?.map(render);
     const env: Record<string, string> = { ...process.env } as Record<string, string>;
     for (const [name, value] of Object.entries(options.local?.env ?? {})) {
       env[name] = value.replace(/\{(\w+)\}/g, (_match, key: string) => context[key] ?? '');
@@ -270,8 +281,12 @@ export class BackendLauncher {
       port,
       modelPath: options.modelPath,
       startedAt: entry.startedAt,
+      binary: resolved.record.binary,
       child,
       entry,
+      managed,
+      stopArgs,
+      env,
     };
     this.processes.set(providerId, processEntry);
 
@@ -301,20 +316,33 @@ export class BackendLauncher {
     child.on('exit', (code, signal) => {
       flush('stdout');
       flush('stderr');
-      entry.running = false;
-      entry.exitCode = code;
       this.push(
         entry,
         'system',
         signal ? `process terminated (${signal})` : `process exited with code ${code ?? '?'}`,
       );
+      if (managed) {
+        // A managed start command may exit 0 after daemonizing the server: the
+        // backend stays available until stopArgs is invoked.
+        if (code !== 0) entry.exitCode = code;
+        return;
+      }
+      entry.running = false;
+      entry.exitCode = code;
       this.status(entry);
       this.processes.delete(providerId);
       this.onExit?.(providerId);
     });
 
     try {
-      await waitForHealth(child, port, options.local?.health, undefined, () => spawnError);
+      await waitForHealth(
+        child,
+        port,
+        options.local?.health,
+        options.local?.readyTimeoutMs ?? 120_000,
+        () => spawnError,
+        managed,
+      );
     } catch (error) {
       child.kill('SIGTERM');
       this.processes.delete(providerId);
@@ -342,13 +370,38 @@ export class BackendLauncher {
       port,
       modelPath: entry.modelPath,
       startedAt: entry.startedAt,
+      managed,
       log: entry.lines.map((line) => line.text),
     };
+  }
+
+  private runStop(entry: ProcessEntry): void {
+    if (!entry.stopArgs || entry.stopArgs.length === 0) return;
+    try {
+      const child = spawn(entry.binary, entry.stopArgs, {
+        stdio: 'ignore',
+        windowsHide: true,
+        env: entry.env,
+      });
+      child.unref();
+    } catch {
+      // stopping is best effort; the process kill below is the fallback
+    }
   }
 
   stop(providerId: string): boolean {
     const entry = this.processes.get(providerId);
     if (!entry) return false;
+
+    if (entry.managed) {
+      this.runStop(entry);
+      if (entry.child.exitCode === null) entry.child.kill('SIGTERM');
+      entry.entry.running = false;
+      this.push(entry.entry, 'system', 'stopped (managed backend)');
+      this.status(entry.entry);
+      this.processes.delete(providerId);
+      return true;
+    }
 
     entry.child.kill('SIGTERM');
     setTimeout(() => {

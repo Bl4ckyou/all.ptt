@@ -319,6 +319,8 @@ Add an entry to `backends.json`:
 - binary names to discover inside the archive
 - a launch template (`baseArgs`) with `{model}`, `{host}`, `{port}`,
   `{alias}`, `{parallel}` and `{context}` placeholders, plus optional `env`
+- a launch strategy: `process` (default) or `managed` with `stopArgs` and
+  `readyTimeoutMs` for controllers such as Strata that daemonize their engine
 - semantic setting mappings
 - suggested speculative types per draft category
 
