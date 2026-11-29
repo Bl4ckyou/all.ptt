@@ -37,10 +37,14 @@ case "$arch" in
   *) fail "unsupported architecture: $arch" ;;
 esac
 
-api="https://api.github.com/repos/$REPO/releases/latest"
-release=$(curl -fsSL "$api") || fail "cannot reach GitHub releases."
-tag=$(printf '%s\n' "$release" | sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-[ -n "$tag" ] || fail "could not read the latest release tag."
+if [ -n "${PTT_VERSION:-}" ]; then
+  tag="v${PTT_VERSION#v}"
+else
+  api="https://api.github.com/repos/$REPO/releases/latest"
+  release=$(curl -fsSL "$api") || fail "cannot reach GitHub releases."
+  tag=$(printf '%s\n' "$release" | sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  [ -n "$tag" ] || fail "could not read the latest release tag."
+fi
 version=${tag#v}
 asset="ptt-$version-$os-$arch"
 base_url="https://github.com/$REPO/releases/download/$tag"

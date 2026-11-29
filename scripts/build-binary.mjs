@@ -20,7 +20,7 @@ const targets = [
   { key: 'windows-x64', bun: 'bun-windows-x64' },
 ];
 
-const current = `${process.platform}-${process.arch}`;
+const current = `${process.platform === 'win32' ? 'windows' : process.platform}-${process.arch}`;
 const requested = process.argv
   .filter((argument) => argument.startsWith('--targets='))
   .flatMap((argument) => argument.slice('--targets='.length).split(','))

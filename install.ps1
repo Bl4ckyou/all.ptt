@@ -31,8 +31,12 @@ if ($Architecture -ne 'AMD64') {
   throw "all.ptt currently ships a Windows x64 binary; this is $Architecture."
 }
 
-$release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest"
-$Tag = $release.tag_name
+if ($env:PTT_VERSION) {
+  $Tag = 'v' + $env:PTT_VERSION.TrimStart('v')
+} else {
+  $release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest"
+  $Tag = $release.tag_name
+}
 $Version = $Tag.TrimStart('v')
 $Asset = "ptt-$Version-windows-x64.exe"
 $BaseUrl = "https://github.com/$Repo/releases/download/$Tag"
