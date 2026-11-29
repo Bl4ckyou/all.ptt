@@ -34,6 +34,7 @@ const translationManager = new TranslationManager(
   manifest.translation,
   config.modelDirs,
 );
+await translationManager.init();
 const custom = await readCustomBackends(config.backendRoot);
 for (const [id, backend] of Object.entries(custom.backends)) {
   manifest.backends[id] = backend;

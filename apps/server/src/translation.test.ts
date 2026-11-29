@@ -89,6 +89,17 @@ describe('TranslationService', () => {
     await expect(service.translate(['Hello'], 'fr')).resolves.toEqual(['Hello']);
   });
 
+  it('reads the cache from disk after a service restart', async () => {
+    const root = await workspace();
+    const first = new FakeTranslator();
+    await new TranslationService(root, first).translate(['Hello'], 'fr');
+
+    const secondTranslator = new FakeTranslator();
+    const restarted = new TranslationService(root, secondTranslator);
+    await expect(restarted.translate(['Hello'], 'fr')).resolves.toEqual(['FR Hello']);
+    expect(secondTranslator.calls).toHaveLength(0);
+  });
+
   it('keeps locale variants in separate caches', async () => {
     const translator = new FakeTranslator();
     const service = new TranslationService(await workspace(), translator);

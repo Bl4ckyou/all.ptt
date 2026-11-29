@@ -1,8 +1,12 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { BackendLauncher } from '@ptt/backends';
+import { ProviderRegistry } from './providers.js';
+import { MutableTranslator } from './translation.js';
 import {
+  TranslationManager,
   findTranslationCandidates,
   findTranslationModel,
   splitForTranslation,
@@ -144,6 +148,44 @@ describe('findTranslationModel', () => {
     const emptyHub = await workspace();
     process.env.HF_HUB_CACHE = emptyHub;
     await expect(findTranslationModel([emptyHub])).resolves.toBeNull();
+  });
+});
+
+describe('TranslationManager persistence', () => {
+  it('restores the selected model and speed after a restart', async () => {
+    const root = await workspace();
+    const model = join(root, 'model.gguf');
+    await writeFile(model, gguf('Translation model'));
+    await mkdir(join(root, '.ptt'), { recursive: true });
+    await writeFile(
+      join(root, '.ptt', 'translation.json'),
+      JSON.stringify({ speed: 'normal', modelPath: model }),
+    );
+
+    const translator = new MutableTranslator();
+    const manager = new TranslationManager(
+      root,
+      new ProviderRegistry([]),
+      new BackendLauncher(root),
+      translator,
+      {
+        backendIds: [],
+        repo: 'owner/model',
+        file: 'model.gguf',
+        alias: 'translation',
+        baseArgs: [],
+      },
+    );
+
+    await manager.init();
+    expect(manager.status().status).toBe('ready');
+    expect(manager.status().model?.path).toBe(model);
+    expect(translator.isReady()).toBe(true);
+
+    await manager.setSpeed('normal');
+    const stored = JSON.parse(await readFile(join(root, '.ptt', 'translation.json'), 'utf8'));
+    expect(stored.modelPath).toBe(model);
+    expect(stored.speed).toBe('normal');
   });
 });
 

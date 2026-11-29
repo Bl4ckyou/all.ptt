@@ -416,8 +416,56 @@ export class TranslationManager {
   }
 
   async init(): Promise<void> {
-    const stored = await readJsonFile<{ speed?: TranslationSpeed }>(this.settingsPath);
+    const stored = await readJsonFile<{ speed?: TranslationSpeed; modelPath?: string }>(
+      this.settingsPath,
+    );
     this.speed = clampSpeed(this.speedConfig, stored?.speed ?? this.speed);
+
+    // Restore the local model chosen before the restart. The engine itself is
+    // started lazily on the first translation request.
+    if (!this.translator.inner && typeof stored?.modelPath === 'string') {
+      const info = await stat(stored.modelPath).catch(() => null);
+      if (info?.isFile()) {
+        await this.restoreModel(stored.modelPath);
+      } else {
+        await this.persist();
+      }
+    }
+  }
+
+  private async restoreModel(path: string): Promise<void> {
+    try {
+      const signature = await readGgufSignature(path);
+      if (!signature.hasTokenizer) throw new Error('not a usable GGUF model');
+      const template = /target_lang/.test(signature.chatTemplate ?? '');
+      this.modelPath = path;
+      this.modelTemplate = template;
+      this.translator.inner = new ManagedTranslator(this);
+      this.state = {
+        status: 'ready',
+        progress: 0,
+        total: 0,
+        providerId: PROVIDER_ID,
+        model: {
+          path,
+          name: signature.name ?? signature.basename ?? 'translation model',
+          quant: quantizationOf(path, signature),
+          contextLength: signature.contextLength,
+          targetLang: template,
+        },
+      };
+    } catch {
+      this.translator.inner = null;
+      this.state = { status: 'idle', progress: 0, total: 0 };
+      await this.persist();
+    }
+  }
+
+  private async persist(): Promise<void> {
+    await writeJsonFile(this.settingsPath, {
+      speed: this.speed,
+      ...(this.modelPath ? { modelPath: this.modelPath } : {}),
+    });
   }
 
   concurrency(): number {
@@ -426,7 +474,7 @@ export class TranslationManager {
 
   async setSpeed(speed: TranslationSpeed): Promise<TranslationStatus> {
     this.speed = clampSpeed(this.speedConfig, speed);
-    await writeJsonFile(this.settingsPath, { speed: this.speed });
+    await this.persist();
     return this.status();
   }
 
@@ -538,6 +586,7 @@ export class TranslationManager {
     this.modelPath = null;
     this.translator.inner = null;
     this.state = { status: 'idle', progress: 0, total: 0 };
+    await this.persist();
     await this.refreshCandidates();
   }
 
@@ -609,6 +658,7 @@ export class TranslationManager {
             ? PLAMO_LANGUAGES
             : undefined,
       };
+      await this.persist();
       this.scheduleIdleStop();
       return this.status();
     } catch (error) {
