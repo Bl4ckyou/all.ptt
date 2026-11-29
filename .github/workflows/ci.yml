@@ -7,7 +7,11 @@ on:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,8 +23,11 @@ jobs:
           bun-version: 1.4.5
       - run: npm ci
       - run: npm run check
-      - run: npm run test:ui
+      - name: Browser UI tests
+        if: runner.os == 'Linux'
+        run: npm run test:ui
       - name: Build a standalone binary
+        shell: bash
         run: |
           npm run build:binary
           for binary in dist/binaries/ptt-*; do "$binary" --version; done
