@@ -41,7 +41,11 @@ if [ -n "${PTT_VERSION:-}" ]; then
   tag="v${PTT_VERSION#v}"
 else
   api="https://api.github.com/repos/$REPO/releases/latest"
-  release=$(curl -fsSL "$api") || fail "cannot reach GitHub releases."
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    release=$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "$api") || fail "cannot reach GitHub releases."
+  else
+    release=$(curl -fsSL "$api") || fail "cannot reach GitHub releases."
+  fi
   tag=$(printf '%s\n' "$release" | sed -n 's/^[[:space:]]*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
   [ -n "$tag" ] || fail "could not read the latest release tag."
 fi

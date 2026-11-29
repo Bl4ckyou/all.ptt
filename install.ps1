@@ -34,7 +34,9 @@ if ($Architecture -ne 'AMD64') {
 if ($env:PTT_VERSION) {
   $Tag = 'v' + $env:PTT_VERSION.TrimStart('v')
 } else {
-  $release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest"
+  $headers = @{}
+  if ($env:GITHUB_TOKEN) { $headers['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
+  $release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers
   $Tag = $release.tag_name
 }
 $Version = $Tag.TrimStart('v')
