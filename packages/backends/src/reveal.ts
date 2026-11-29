@@ -15,7 +15,11 @@ export async function revealPath(target: string): Promise<void> {
   const { command, args } = opener();
 
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(command, [...args, directory], { detached: true, stdio: 'ignore' });
+    const child = spawn(command, [...args, directory], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
     child.once('spawn', () => {
       child.unref();
       resolve();

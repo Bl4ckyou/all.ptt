@@ -1,9 +1,20 @@
 import { chmod, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// Find a server binary by name, preferring the shallowest match.
-export async function findBinary(directory: string, names: string[]): Promise<string | null> {
-  const wanted = new Set(names);
+// Find a server binary by name, preferring the shallowest match. Windows
+// binaries usually carry .exe even when the manifest omits it.
+export async function findBinary(
+  directory: string,
+  names: string[],
+  os: string = process.platform,
+): Promise<string | null> {
+  const wanted = new Set(
+    names.flatMap((name) =>
+      os === 'win32' && !name.toLowerCase().endsWith('.exe')
+        ? [name, `${name}.exe`].map((entry) => entry.toLowerCase())
+        : [name.toLowerCase()],
+    ),
+  );
   let best: { path: string; depth: number } | null = null;
 
   async function walk(current: string, depth: number): Promise<void> {
@@ -12,7 +23,7 @@ export async function findBinary(directory: string, names: string[]): Promise<st
       const full = join(current, entry.name);
       if (entry.isDirectory()) {
         await walk(full, depth + 1);
-      } else if (wanted.has(entry.name) && (best === null || depth < best.depth)) {
+      } else if (wanted.has(entry.name.toLowerCase()) && (best === null || depth < best.depth)) {
         best = { path: full, depth };
       }
     }

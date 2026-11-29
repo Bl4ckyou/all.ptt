@@ -84,6 +84,17 @@ describe('repositoryKey', () => {
   it('groups files from the same Hugging Face snapshot', () => {
     expect(repositoryKey(gemmaModel.path)).toBe(repositoryKey(gemmaProjector.path));
   });
+
+  it('groups Windows paths with backslashes', () => {
+    const windowsModel =
+      'C:\\Users\\me\\.cache\\huggingface\\hub\\models--ggml-org--gemma-3-4b\\snapshots\\abc\\model.gguf';
+    const windowsProjector =
+      'C:\\Users\\me\\.cache\\huggingface\\hub\\models--ggml-org--gemma-3-4b\\snapshots\\abc\\mmproj.gguf';
+    expect(repositoryKey(windowsModel)).toBe(repositoryKey(windowsProjector));
+    expect(repositoryKey(windowsModel)).toBe(
+      'C:/Users/me/.cache/huggingface/hub/models--ggml-org--gemma-3-4b',
+    );
+  });
 });
 
 describe('baseArchitecture', () => {

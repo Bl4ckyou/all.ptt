@@ -1,8 +1,11 @@
 import type { LocalModelInfo } from './types.js';
 
 export function repositoryKey(path: string): string {
-  const index = path.indexOf('/snapshots/');
-  return index >= 0 ? path.slice(0, index) : path.slice(0, Math.max(path.lastIndexOf('/'), 0));
+  const normalized = path.replace(/\\/g, '/');
+  const index = normalized.indexOf('/snapshots/');
+  return index >= 0
+    ? normalized.slice(0, index)
+    : normalized.slice(0, Math.max(normalized.lastIndexOf('/'), 0));
 }
 
 export function nameTokens(name: string): Set<string> {

@@ -6,6 +6,7 @@ const RUN_OPTIONS = {
   encoding: 'utf8' as const,
   timeout: 2500,
   stdio: ['ignore', 'pipe', 'ignore'] as Array<'ignore' | 'pipe'>,
+  windowsHide: true,
 };
 
 export function run(command: string, args: string[]): string | null {

@@ -2,6 +2,8 @@ import { createWriteStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { copyFile, mkdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { cpus, freemem, totalmem } from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { dirname, join } from 'node:path';
 import {
   BackendLauncher,
@@ -145,6 +147,19 @@ function publicModelPath(root: string, file: string): string {
   return join(root, '.ptt', 'translation', file);
 }
 
+const run = promisify(execFile);
+
+export function parseVmStat(output: string): number | null {
+  const pageSize = /page size of (\d+) bytes/.exec(output)?.[1];
+  if (!pageSize) return null;
+  const pages = (name: string): number => {
+    const match = new RegExp(`^${name}:\\s+([\\d,]+)`, 'm').exec(output);
+    return match ? Number(match[1].replaceAll(',', '')) : 0;
+  };
+  const available = pages('Pages free') + pages('Pages inactive') + pages('Pages speculative');
+  return available > 0 ? available * Number(pageSize) : null;
+}
+
 async function availableMemoryBytes(): Promise<number> {
   if (process.platform === 'linux') {
     try {
@@ -155,6 +170,17 @@ async function availableMemoryBytes(): Promise<number> {
       // fall through to os.freemem
     }
   }
+
+  if (process.platform === 'darwin') {
+    try {
+      const { stdout } = await run('vm_stat', [], { timeout: 2000 });
+      const bytes = parseVmStat(stdout);
+      if (bytes) return bytes;
+    } catch {
+      // fall through to os.freemem
+    }
+  }
+
   return freemem();
 }
 

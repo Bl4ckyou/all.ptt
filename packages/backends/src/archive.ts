@@ -1,12 +1,18 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, normalize } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { unzipSync } from 'fflate';
 import { x as extractTar } from 'tar';
 
 function safePath(base: string, entry: string): string | null {
-  const cleaned = normalize(entry).replace(/^([/\\])+/, '');
-  if (cleaned.startsWith('..')) return null;
-  return join(base, cleaned);
+  const normalized = entry.replace(/\\/g, '/');
+  if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized)) return null;
+
+  const parts = normalized.split('/').filter((part) => part !== '' && part !== '.');
+  if (parts.some((part) => part === '..')) return null;
+
+  const root = resolve(base);
+  const target = resolve(root, ...parts);
+  return target === root || target.startsWith(root + sep) ? target : null;
 }
 
 async function extractZip(file: string, destination: string): Promise<void> {
@@ -34,7 +40,12 @@ export async function extractArchive(file: string, destination: string): Promise
     return;
   }
   if (file.endsWith('.tar.gz') || file.endsWith('.tgz')) {
-    await extractTar({ file, cwd: destination });
+    await extractTar({
+      file,
+      cwd: destination,
+      preservePaths: false,
+      filter: (entry) => safePath(destination, entry) !== null,
+    });
     return;
   }
   throw new Error(`unsupported archive: ${file}`);

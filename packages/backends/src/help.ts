@@ -491,7 +491,7 @@ function runOutput(binary: string, args: string[]): Promise<string | null> {
       resolve(value);
     };
 
-    const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       finish(output || null);

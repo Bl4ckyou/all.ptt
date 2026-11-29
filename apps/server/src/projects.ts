@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { writeFileAtomic } from '@ptt/core';
 
 export interface ProjectMeta {
   id: string;
@@ -20,12 +21,6 @@ export interface StoredMessage {
   role: 'user' | 'assistant';
   content: string;
   at: string;
-}
-
-async function writeAtomic(path: string, content: string): Promise<void> {
-  const temporary = `${path}.${randomUUID()}.tmp`;
-  await writeFile(temporary, content, 'utf8');
-  await rename(temporary, path);
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
@@ -83,7 +78,7 @@ export class ProjectStore {
     };
 
     await mkdir(this.conversationsDir(id), { recursive: true });
-    await writeAtomic(join(this.projectDir(id), 'project.json'), `${JSON.stringify(project, null, 2)}\n`);
+    await writeFileAtomic(join(this.projectDir(id), 'project.json'), `${JSON.stringify(project, null, 2)}\n`);
     await writeFile(this.notesPath(id), '', 'utf8');
     return project;
   }
@@ -100,7 +95,7 @@ export class ProjectStore {
 
   async saveNotes(id: string, content: string): Promise<void> {
     await mkdir(this.projectDir(id), { recursive: true });
-    await writeAtomic(this.notesPath(id), content);
+    await writeFileAtomic(this.notesPath(id), content);
     await this.touchProject(id);
   }
 
@@ -129,7 +124,7 @@ export class ProjectStore {
     const meta: ConversationMeta = { id, title: title.trim().slice(0, 80), createdAt: now, updatedAt: now };
 
     await mkdir(this.conversationsDir(projectId), { recursive: true });
-    await writeAtomic(
+    await writeFileAtomic(
       join(this.conversationsDir(projectId), `${id}.json`),
       `${JSON.stringify(meta, null, 2)}\n`,
     );
@@ -188,7 +183,7 @@ export class ProjectStore {
       meta.title = content.trim().slice(0, 60) || 'Conversation';
     }
     meta.updatedAt = now;
-    await writeAtomic(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
+    await writeFileAtomic(metaPath, `${JSON.stringify(meta, null, 2)}\n`);
     await this.touchProject(projectId);
     return meta;
   }
@@ -198,6 +193,6 @@ export class ProjectStore {
     const project = await readJson<ProjectMeta>(path);
     if (!project) return;
     project.updatedAt = new Date().toISOString();
-    await writeAtomic(path, `${JSON.stringify(project, null, 2)}\n`);
+    await writeFileAtomic(path, `${JSON.stringify(project, null, 2)}\n`);
   }
 }
