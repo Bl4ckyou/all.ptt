@@ -12,6 +12,10 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const INSTANCE = randomUUID();
 let updating = false;
 
+export function needsShell(file: string): boolean {
+  return /\.(?:cmd|bat)$/i.test(file);
+}
+
 function isLoopback(context: Context): boolean {
   const address = context.req.socket.remoteAddress ?? '';
   return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
@@ -27,6 +31,8 @@ async function command(
       cwd,
       timeout: 240_000,
       maxBuffer: 16 * 1024 * 1024,
+      // Windows refuses to spawn .cmd shims without a shell.
+      shell: needsShell(file),
     });
     return { ok: true, output: `${stdout}${stderr}` };
   } catch (error) {

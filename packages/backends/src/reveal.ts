@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
 function opener(): { command: string; args: string[] } {
-  if (process.platform === 'win32') return { command: 'explorer', args: [] };
+  if (process.platform === 'win32') return { command: 'explorer.exe', args: [] };
   if (process.platform === 'darwin') return { command: 'open', args: [] };
   return { command: 'xdg-open', args: [] };
 }
