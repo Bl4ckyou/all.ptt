@@ -51,3 +51,19 @@ jobs:
             exit 1
           }
           printf '%s\n' "$output"
+
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the latest release and remove it
+        shell: pwsh
+        run: |
+          $env:PTT_HOME = Join-Path $env:RUNNER_TEMP 'all-ptt-install'
+          .\install.ps1
+          $version = & (Join-Path $env:PTT_HOME 'ptt.exe') --version
+          if ($LASTEXITCODE -ne 0 -or -not $version.StartsWith('all.ptt ')) {
+            throw "installed binary failed: $version"
+          }
+          .\install.ps1 -Uninstall
+          if (Test-Path $env:PTT_HOME) { throw 'uninstall left files behind' }
