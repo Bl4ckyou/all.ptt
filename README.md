@@ -292,7 +292,7 @@ irm https://github.com/Bl4ckyou/all.ptt/releases/latest/download/install.ps1 | i
 
 The installer detects the platform, downloads the latest release, verifies its
 SHA-256 checksum, installs in user space (no administrator), adds a Start Menu shortcut,
-a desktop entry, or a macOS launcher, and prints how to launch it. Set `PTT_VERSION=v0.1.3` to pin
+a desktop entry, or a macOS launcher, and prints how to launch it. Set `PTT_VERSION=v0.1.4` to pin
 a specific release. It does not need Node, npm or a
 repository. To remove it:
 
@@ -316,9 +316,9 @@ $install = [scriptblock]::Create((irm https://github.com/Bl4ckyou/all.ptt/releas
 | Windows x64 | `ptt-<version>-windows-x64.exe` |
 
 ```bash
-sha256sum ptt-0.1.3-linux-x64   # compare with SHA256SUMS
-chmod +x ptt-0.1.3-linux-x64
-./ptt-0.1.3-linux-x64
+sha256sum ptt-0.1.4-linux-x64   # compare with SHA256SUMS
+chmod +x ptt-0.1.4-linux-x64
+./ptt-0.1.4-linux-x64
 ```
 
 Then open <http://127.0.0.1:4750>. Use `--open` to open the browser
@@ -370,6 +370,25 @@ Verify the checksum, then report the file to your antivirus vendor and to
 Microsoft at <https://www.microsoft.com/en-us/wdsi/filesubmission>. Signing,
 stable release channels and reputation over time are the durable fixes.
 
+## Code signing policy
+
+Windows code signing is planned through the free
+[SignPath Foundation](https://signpath.org/) open-source program. Once the
+project is accepted, releases will state: *Free code signing provided by
+SignPath.io, certificate by SignPath Foundation.*
+
+- Author, reviewer and approver: [Bl4ckyou](https://github.com/Bl4ckyou).
+- Privacy: all.ptt does not transfer information to other networked systems
+  unless the user explicitly requests it. Model files, prompts and settings stay
+  local.
+- Uninstall: run the installer with `--uninstall` (or `-Uninstall` on Windows),
+  or delete the folder created by the installer.
+- Release artifacts carry a product name and version resource, as required by
+  the SignPath artifact configuration.
+
+Until acceptance, binaries are unsigned. See [SECURITY.md](SECURITY.md) for
+checksums, verification commands and false-positive reporting.
+
 ## Build a standalone binary
 
 Bun is the only build requirement; no cross-compilation toolchain is needed.
@@ -386,7 +405,7 @@ matches `package.json`, builds each target on its native OS, signs it when the
 corresponding secrets exist, and publishes the GitHub release:
 
 ```bash
-git tag v0.1.3
+git tag v0.1.4
 git push origin master --tags
 ```
 
@@ -489,7 +508,9 @@ copy returned by shared libraries).
 - No reasoning/thinking blocks yet.
 - No built-in model training or fine-tuning (all.ptt is a frontend, not a
   training library).
-- Self-update is intended for git checkouts with a clean working tree.
+- Self-update covers git checkouts with a clean working tree and standalone
+  binaries from GitHub releases. Binary updates verify `SHA256SUMS` before
+  replacing the executable.
 
 ## License
 

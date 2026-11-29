@@ -273,10 +273,17 @@ export async function applyUpdate(
   const nextArgs = restartArguments(args);
 
   if (process.platform === 'win32') {
+    // Windows locks the running image, so move it aside before installing the
+    // new file. The restarted process deletes the .old copy at startup.
     const previous = `${executable}.old`;
     await rm(previous, { force: true }).catch(() => undefined);
     await renameWithRetry(executable, previous);
-    await renameWithRetry(downloaded, executable);
+    try {
+      await renameWithRetry(downloaded, executable);
+    } catch (error) {
+      await renameWithRetry(previous, executable).catch(() => undefined);
+      throw error;
+    }
     spawn(executable, ['--restart-after', String(process.pid), ...nextArgs], {
       detached: true,
       stdio: 'inherit',
