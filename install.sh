@@ -8,6 +8,7 @@ BASE="${PTT_HOME:-$HOME/.local/share/ptt}"
 BIN_DIR="${PTT_BIN_DIR:-$HOME/.local/bin}"
 DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 DESKTOP_FILE="$DESKTOP_DIR/all-ptt.desktop"
+MAC_LAUNCHER="$HOME/Applications/all.ptt.command"
 
 fail() {
   echo "all.ptt installer: $*" >&2
@@ -15,7 +16,7 @@ fail() {
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
-  rm -f "$BIN_DIR/ptt" "$DESKTOP_FILE"
+  rm -f "$BIN_DIR/ptt" "$DESKTOP_FILE" "$MAC_LAUNCHER"
   rm -rf "$BASE"
   echo "all.ptt removed."
   exit 0
@@ -100,12 +101,24 @@ EOF
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
 fi
 
+if [ "$os" = darwin ]; then
+  mkdir -p "$HOME/Applications"
+  cat > "$MAC_LAUNCHER" <<EOF
+#!/bin/sh
+exec "$BIN_DIR/ptt" --open
+EOF
+  chmod 755 "$MAC_LAUNCHER"
+fi
+
 echo
 echo "all.ptt $version installed."
 echo "  binary: $BASE/ptt"
 echo "  command: $BIN_DIR/ptt"
 if [ "$os" = linux ]; then
   echo "  menu: all.ptt"
+fi
+if [ "$os" = darwin ]; then
+  echo "  app: $MAC_LAUNCHER"
 fi
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
