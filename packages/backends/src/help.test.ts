@@ -74,6 +74,18 @@ describe('parseHelpOptions', () => {
     expect(byId.get('vision')?.description).toBe('--serve takes images too');
   });
 
+  it('parses lowercase comma-list metavars', () => {
+    const options = parseHelpOptions(
+      '--spec-type none,draft-simple,draft-mtp,ngram-cache\n' +
+        '                                        comma-separated speculative types',
+    );
+    expect(options[0]).toMatchObject({
+      id: 'spec-type',
+      kind: 'string',
+      metavar: 'none,draft-simple,draft-mtp,ngram-cache',
+    });
+  });
+
   it('infers enum choices documented in the description', () => {
     const options = parseHelpOptions(
       [

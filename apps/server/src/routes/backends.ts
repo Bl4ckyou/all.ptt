@@ -1,7 +1,10 @@
 import { stat } from 'node:fs/promises';
+import { basename } from 'node:path';
 import {
   BackendLaunchError,
   buildSettings,
+  classifyGguf,
+  readGgufSignature,
   detectTarget,
   discoverFlags,
   fetchReleases,
@@ -314,14 +317,57 @@ export function launchBackendRoute(context: AppContext): Handler {
         ? await resolveBackend(resolved.record.binary, backend, context.manifest.settings)
         : null;
       const config = await readModelConfig(context.root, body.modelPath);
+      const settings = { ...(config?.settings ?? {}) };
+
+      if (effective) {
+        const choicesFor = (id: string): string[] | undefined => {
+          const definition = effective.catalog[id];
+          if (definition?.choices) return definition.choices;
+          const mapping = effective.backend.settings?.[id];
+          return typeof mapping === 'object' ? mapping.choices : undefined;
+        };
+
+        // Drop values that belong to another backend (enum names differ).
+        for (const [id, value] of Object.entries(settings)) {
+          const definition = effective.catalog[id];
+          const choices = choicesFor(id);
+          if (
+            definition?.type === 'enum' &&
+            choices &&
+            !choices.includes(String(value))
+          ) {
+            delete settings[id];
+          }
+        }
+
+        // A draft model needs a matching speculative type. Older configs may
+        // carry another backend's name ("mtp" instead of "draft-mtp").
+        const validSpecs = choicesFor('spec-type');
+        const draft = settings['draft-model'];
+        if (!settings['spec-type'] && typeof draft === 'string' && backend?.categorySpecTypes) {
+          const signature = await readGgufSignature(draft).catch(() => null);
+          if (signature) {
+            const category = classifyGguf(basename(draft), signature).category;
+            const inferred = backend.categorySpecTypes[category];
+            if (inferred && (!validSpecs || validSpecs.includes(inferred))) {
+              settings['spec-type'] = inferred;
+            }
+          }
+        }
+        if (
+          typeof settings['draft-model'] === 'string' &&
+          validSpecs &&
+          validSpecs.length > 0 &&
+          !settings['spec-type']
+        ) {
+          // Never load a draft without a strategy: llama.cpp can abort.
+          delete settings['draft-model'];
+        }
+      }
+
       const availableFlags = effective ? await discoverFlags(resolved.record.binary) : null;
       const built = effective
-        ? buildSettings(
-            effective.backend,
-            effective.catalog,
-            config?.settings ?? {},
-            availableFlags,
-          )
+        ? buildSettings(effective.backend, effective.catalog, settings, availableFlags)
         : { args: [], env: {} };
 
       const run = await context.launcher.launch({

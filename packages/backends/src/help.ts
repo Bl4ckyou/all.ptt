@@ -315,6 +315,10 @@ function looksLikeOptionLine(content: string): boolean {
   if (!/^--?[a-zA-Z]/.test(content)) return false;
   if (/ {2,}/.test(content)) return true;
   if (/^-{1,2}[a-zA-Z][\w-]*(?:\s+[A-Z][\w<>|.,-]*)?:/.test(content)) return true;
+  const spec = content.replace(/^--?[a-zA-Z][\w-]*/, '').trim();
+  if (spec === '') return true;
+  // Lowercase comma lists such as "none,draft-mtp,ngram-cache" are metavars.
+  if (!/\s/.test(spec) && /[,|\[\]]/.test(spec)) return true;
   return content.split(/\s+/).every(
     (token) =>
       token.startsWith('-') ||

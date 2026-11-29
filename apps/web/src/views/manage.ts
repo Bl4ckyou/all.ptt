@@ -1232,6 +1232,32 @@ export function createManage(actions: Actions): Manage {
       // Optional auxiliary files (mmproj, draft, …) stay empty unless the user
       // picks one: nothing implicit is ever passed to the backend.
       configValues = defaultValues(configSettings, config?.settings ?? {});
+
+      // Values saved with another backend may use different enum names. Drop
+      // them before rendering the controls instead of passing them through.
+      for (const setting of configSettings) {
+        if (setting.type !== 'enum' || !setting.choices) continue;
+        const value = configValues[setting.id];
+        if (
+          typeof value === 'string' &&
+          value !== '' &&
+          !setting.choices.includes(value)
+        ) {
+          delete configValues[setting.id];
+        }
+      }
+
+      const draftPath = configValues['draft-model'];
+      if (typeof draftPath === 'string' && !configValues['spec-type']) {
+        const name = draftPath.split(/[/\\]/).pop() ?? draftPath;
+        const file = [...state.drafts, ...state.localModels].find(
+          (entry) => entry.path === draftPath,
+        );
+        const category = file?.category ?? draftCategory(name);
+        const inferred = configSpecTypes[category];
+        if (inferred) configValues['spec-type'] = inferred;
+      }
+
       configInfo = info;
 
       const availableSpecTypes = new Set<string>();
