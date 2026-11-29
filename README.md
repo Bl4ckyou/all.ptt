@@ -78,6 +78,10 @@ npm start
 The first run builds the web UI and the server bundle, then serves all.ptt at
 <http://127.0.0.1:4750>. Keep the terminal open.
 
+Prebuilt standalone executables are available in
+[Releases](https://github.com/Bl4ckyou/all.ptt/releases); see
+[Releases and prebuilt binaries](#releases-and-prebuilt-binaries).
+
 For development with hot reload:
 
 ```bash
@@ -269,10 +273,46 @@ docker run --rm -p 4750:4750 -v "$PWD/config.json:/app/config.json" all-ptt
 Backends running on the host are reachable at
 `http://host.docker.internal:<port>/v1` (Linux may need `--add-host`).
 
-## Single binary
+## Releases and prebuilt binaries
+
+Each `v*` tag publishes standalone executables: no Node, npm or repository
+needed. Download the asset for your machine and run it.
+
+| Platform | Asset |
+| --- | --- |
+| Linux x64 | `ptt-<version>-linux-x64` |
+| Linux arm64 | `ptt-<version>-linux-arm64` |
+| macOS Intel | `ptt-<version>-darwin-x64` |
+| macOS Apple Silicon | `ptt-<version>-darwin-arm64` |
+| Windows x64 | `ptt-<version>-windows-x64.exe` |
 
 ```bash
-npm run build:binary   # requires Bun; output: dist/ptt
+sha256sum ptt-0.1.0-linux-x64   # compare with SHA256SUMS
+chmod +x ptt-0.1.0-linux-x64
+./ptt-0.1.0-linux-x64
+```
+
+Then open <http://127.0.0.1:4750>. Use `--version` to check what you are
+running. The executable creates `.backends/` and `.ptt/` next to its working
+directory, so start it from a dedicated folder or set `PTT_BACKEND_ROOT`.
+On macOS, downloaded binaries are quarantined: allow the file in **System
+Settings → Privacy & Security**, or run
+`xattr -d com.apple.quarantine ptt-0.1.0-darwin-arm64`.
+
+To build the executables locally (Bun required, no cross toolchain needed):
+
+```bash
+npm run build:binary    # current platform
+npm run build:binaries  # all release targets
+```
+
+Output goes to `dist/binaries/` with a `SHA256SUMS` file. The release workflow
+checks that the tag matches `package.json`, runs the full test suite, builds
+every target and publishes the GitHub release:
+
+```bash
+git tag v0.1.0
+git push origin master --tags
 ```
 
 ## Configuration reference

@@ -1,0 +1,26 @@
+name: checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:ui
+      - name: Build a standalone binary
+        run: |
+          npm run build:binary
+          for binary in dist/binaries/ptt-*; do "$binary" --version; done

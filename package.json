@@ -20,6 +20,7 @@
     "build:server": "npm run assets && node scripts/build-server.mjs",
     "build": "npm run build:web && npm run build:server",
     "build:binary": "npm run build:web && npm run assets && node scripts/build-binary.mjs",
+    "build:binaries": "npm run build:web && npm run assets && node scripts/build-binary.mjs --all",
     "start": "node scripts/start.mjs",
     "test": "npm run assets && node scripts/check-architecture.mjs && node scripts/check-i18n.mjs && vitest run",
     "test:ui": "npm run assets && vitest run --config vitest.ui.config.ts",

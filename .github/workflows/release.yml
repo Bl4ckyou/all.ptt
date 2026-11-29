@@ -1,0 +1,52 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  binaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: npm ci
+      - name: Verify that the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
+      - run: npm run check
+      - run: npm run test:ui
+      - run: npm run build:binaries
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ptt-binaries
+          path: dist/binaries/*
+          if-no-files-found: error
+
+  publish:
+    needs: binaries
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ptt-binaries
+          path: dist/binaries
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/binaries/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "all.ptt $GITHUB_REF_NAME" \
+            --generate-notes

@@ -4,13 +4,20 @@ import { BackendLauncher, loadManifest, scanLocalFiles, setModelScanIndex } from
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { readCustomBackends } from './custom-backends.js';
-import { webAssets } from './generated/assets.js';
+import { parseCli } from './cli.js';
+import { version, webAssets } from './generated/assets.js';
 import { JobManager } from './jobs.js';
 import { ProviderRegistry } from './providers.js';
 import { ProjectStore } from './projects.js';
 import { serveStatic } from './static.js';
 import { MutableTranslator, ProviderTranslator, TranslationService } from './translation.js';
 import { TranslationManager } from './translation-backend.js';
+
+const cli = parseCli(process.argv.slice(2), version);
+if (cli.kind === 'print') {
+  console.log(cli.text);
+  process.exit(0);
+}
 
 const config = await loadConfig().catch((error: Error) => {
   console.error(`Failed to load config: ${error.message}`);
@@ -93,7 +100,7 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 });
 
 server.listen(config.port, config.host, () => {
-  console.log(`all.ptt listening on http://${config.host}:${config.port}`);
+  console.log(`all.ptt ${version} listening on http://${config.host}:${config.port}`);
   const webCount = Object.keys(webAssets).length;
   if (webCount === 0) {
     console.log('  web UI: not built — run `npm run build`, or `npm run dev` and open http://127.0.0.1:5173');

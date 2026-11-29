@@ -15,7 +15,10 @@ if (!existsSync(entry)) {
 let server = null;
 
 function launch() {
-  server = spawn(process.execPath, [entry], { cwd: process.cwd(), stdio: 'inherit' });
+  server = spawn(process.execPath, [entry, ...process.argv.slice(2)], {
+    cwd: process.cwd(),
+    stdio: 'inherit',
+  });
   server.on('exit', (code) => {
     if (code === 75) {
       console.log('Restarting PTT...');
