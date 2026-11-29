@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { BackendLauncher, loadManifest, scanLocalFiles, setModelScanIndex } from '@ptt/backends';
 import { createApp } from './app.js';
@@ -7,17 +8,75 @@ import { readCustomBackends } from './custom-backends.js';
 import { parseCli } from './cli.js';
 import { version, webAssets } from './generated/assets.js';
 import { JobManager } from './jobs.js';
+import { openBrowser } from './open.js';
 import { ProviderRegistry } from './providers.js';
 import { ProjectStore } from './projects.js';
 import { serveStatic } from './static.js';
 import { MutableTranslator, ProviderTranslator, TranslationService } from './translation.js';
 import { TranslationManager } from './translation-backend.js';
+import {
+  applyUpdate,
+  checkForUpdate,
+  cleanupOldBinary,
+  downloadUpdate,
+  waitForExit,
+} from './update.js';
 
 const cli = parseCli(process.argv.slice(2), version);
 if (cli.kind === 'print') {
   console.log(cli.text);
   process.exit(0);
 }
+
+if (cli.kind === 'restart') {
+  await waitForExit(cli.pid);
+  const child = spawn(process.execPath, cli.args, {
+    cwd: process.cwd(),
+    stdio: 'inherit',
+    env: process.env,
+  });
+  child.on('exit', (code) => process.exit(code ?? 0));
+  await new Promise<never>(() => undefined);
+}
+
+if (cli.kind === 'check-update') {
+  const info = await checkForUpdate({ force: true });
+  if (!info.standalone) {
+    console.log('Update checks are only available in standalone binaries.');
+  } else if (info.available) {
+    console.log(`all.ptt ${info.current} → ${info.latest}: ${info.releaseUrl}`);
+  } else {
+    console.log(`all.ptt ${info.current} is up to date.`);
+  }
+  process.exit(0);
+}
+
+if (cli.kind === 'update') {
+  const info = await checkForUpdate({ force: true });
+  if (!info.standalone) {
+    console.error('Only standalone binaries can update themselves.');
+    process.exit(1);
+  }
+  if (!info.available) {
+    console.log(`all.ptt ${info.current} is up to date.`);
+    process.exit(0);
+  }
+  console.log(`Downloading all.ptt ${info.latest}...`);
+  const file = await downloadUpdate(info, {
+    onProgress: (done, total) => {
+      if (total > 0 && done === total) console.log('Download complete.');
+    },
+  });
+  console.log('Installing...');
+  await applyUpdate(file);
+  process.exit(0);
+}
+
+if (cli.kind !== 'serve') {
+  process.exit(0);
+}
+
+await cleanupOldBinary();
 
 const config = await loadConfig().catch((error: Error) => {
   console.error(`Failed to load config: ${error.message}`);
@@ -101,6 +160,10 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 
 server.listen(config.port, config.host, () => {
   console.log(`all.ptt ${version} listening on http://${config.host}:${config.port}`);
+  if (cli.open || process.env.PTT_OPEN === '1') {
+    const host = config.host === '0.0.0.0' || config.host === '::' ? '127.0.0.1' : config.host;
+    void openBrowser(`http://${host}:${config.port}`);
+  }
   const webCount = Object.keys(webAssets).length;
   if (webCount === 0) {
     console.log('  web UI: not built — run `npm run build`, or `npm run dev` and open http://127.0.0.1:5173');

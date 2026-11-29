@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Local-first AI frontend with translation as a first-class citizen.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bl4ckyou/all.ptt.git"
+  },
   "workspaces": [
     "packages/*",
     "apps/*"

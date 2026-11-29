@@ -36,6 +36,8 @@ export interface Actions {
   cancelJob(): Promise<void>;
   updateProject(): Promise<void>;
   restartProject(): Promise<void>;
+  refreshSystem(): Promise<void>;
+  updateBinary(): Promise<void>;
   refreshProjects(): Promise<void>;
   createProject(name: string): Promise<void>;
   selectProject(id: string): Promise<void>;

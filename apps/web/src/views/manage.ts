@@ -1766,7 +1766,9 @@ export function createManage(actions: Actions): Manage {
             'primary',
           ),
           button('terminal', t('console-open'), () => actions.openBackendConsole()),
-          button('download', t('manage-update-project'), () => void actions.updateProject()),
+          ...(state.system?.git
+            ? [button('download', t('manage-update-project'), () => void actions.updateProject())]
+            : []),
           button('refresh', t('manage-update-all'), () => void actions.updateBackends()),
         ]),
       ]),
@@ -1787,6 +1789,17 @@ export function createManage(actions: Actions): Manage {
         el('div', { class: 'manage-notice' }, [
           el('p', { class: 'manage-line' }, [icon('check', 'icon small'), t('manage-update-ready')]),
           button('refresh', t('manage-restart'), () => void actions.restartProject()),
+        ]),
+      );
+    }
+    if (state.system?.binary && state.update?.available) {
+      nodes.push(
+        el('div', { class: 'manage-notice' }, [
+          el('p', { class: 'manage-line' }, [
+            icon('download', 'icon small'),
+            t('manage-update-app-available', { version: state.update.latest ?? '' }),
+          ]),
+          button('download', t('manage-update-app'), () => void actions.updateBinary(), 'primary'),
         ]),
       );
     }

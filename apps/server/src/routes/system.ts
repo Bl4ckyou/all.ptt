@@ -1,11 +1,16 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { AppContext } from '../context.js';
 import { sendError, sendJson } from '../http.js';
 import type { Context, Handler } from '../router.js';
+import { version } from '../generated/assets.js';
+import { applyUpdate, checkForUpdate, downloadUpdate, isStandaloneBinary } from '../update.js';
 
 const run = promisify(execFile);
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const INSTANCE = randomUUID();
+let updating = false;
 
 function isLoopback(context: Context): boolean {
   const address = context.req.socket.remoteAddress ?? '';
@@ -41,7 +46,69 @@ export function systemInfoRoute(_context: AppContext): Handler {
     sendJson(res, 200, {
       git: inside.ok && inside.output.trim().endsWith('true'),
       dirty: status.ok && status.output.trim().length > 0,
+      binary: isStandaloneBinary(),
+      version,
+      instance: INSTANCE,
     });
+  };
+}
+
+export function updateStatusRoute(_context: AppContext): Handler {
+  return async (request) => {
+    if (!isLoopback(request)) {
+      sendError(request.res, 403, 'error.forbidden');
+      return;
+    }
+    const info = await checkForUpdate().catch(() => null);
+    if (!info) {
+      sendJson(request.res, 502, { error: 'error.update' });
+      return;
+    }
+    sendJson(request.res, 200, {
+      standalone: info.standalone,
+      current: info.current,
+      latest: info.latest,
+      available: info.available,
+      reason: info.reason ?? null,
+      asset: info.asset,
+      releaseUrl: info.releaseUrl,
+    });
+  };
+}
+
+export function updateBinaryRoute(_context: AppContext): Handler {
+  return async (request) => {
+    if (!isLoopback(request)) {
+      sendError(request.res, 403, 'error.forbidden');
+      return;
+    }
+    if (updating) {
+      sendJson(request.res, 409, { error: 'error.busy' });
+      return;
+    }
+
+    updating = true;
+    try {
+      const info = await checkForUpdate({ force: true });
+      if (!info.available) {
+        sendJson(request.res, 409, { error: 'error.no_update' });
+        return;
+      }
+      const file = await downloadUpdate(info);
+      sendJson(request.res, 200, { ok: true, version: info.latest, restarting: true });
+      setTimeout(() => {
+        void applyUpdate(file).catch((error: Error) => {
+          console.error(`update failed: ${error.message}`);
+          updating = false;
+        });
+      }, 500);
+    } catch (error) {
+      updating = false;
+      sendJson(request.res, 500, {
+        error: 'error.update',
+        log: (error as Error).message.slice(-2000),
+      });
+    }
   };
 }
 

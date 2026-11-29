@@ -115,3 +115,4 @@ export type {
   LaunchOptions,
   RunningBackend,
 } from './launch.js';
+export { writeFileAtomic } from './atomic.js';

@@ -26,8 +26,14 @@ jobs:
       - name: Browser UI tests
         if: runner.os == 'Linux'
         run: npm run test:ui
-      - name: Build a standalone binary
-        shell: bash
+      - name: Check the shell installer
+        if: runner.os != 'Windows'
+        run: sh -n install.sh
+      - name: Check the PowerShell installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: $null = [scriptblock]::Create((Get-Content install.ps1 -Raw))
+      - name: Build and smoke-test a standalone binary
         run: |
           npm run build:binary
-          for binary in dist/binaries/ptt-*; do "$binary" --version; done
+          node scripts/smoke-binary.mjs

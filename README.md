@@ -63,7 +63,8 @@ data-driven and editable.
   file injected as a system message.
 - **Five UI languages**: English, French, Spanish, German and Japanese, selected
   from the browser and remembered per user.
-- **Self-update** for git checkouts, with an automatic restart.
+- **Self-update** for git checkouts and standalone binaries, with checksum
+  verification, an automatic restart and a one-click update from the UI.
 
 ## Quick start
 
@@ -273,10 +274,37 @@ docker run --rm -p 4750:4750 -v "$PWD/config.json:/app/config.json" all-ptt
 Backends running on the host are reachable at
 `http://host.docker.internal:<port>/v1` (Linux may need `--add-host`).
 
-## Releases and prebuilt binaries
+## Install
 
-Each `v*` tag publishes standalone executables: no Node, npm or repository
-needed. Download the asset for your machine and run it.
+### One-line installer (recommended)
+
+Linux and macOS:
+
+```bash
+curl -fsSL https://github.com/Bl4ckyou/all.ptt/releases/latest/download/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://github.com/Bl4ckyou/all.ptt/releases/latest/download/install.ps1 | iex
+```
+
+The installer detects the platform, downloads the latest release, verifies its
+SHA-256 checksum, installs in user space (no administrator), adds a Start Menu
+or desktop entry, and prints how to launch it. It does not need Node, npm or a
+repository. To remove it:
+
+```bash
+curl -fsSL https://github.com/Bl4ckyou/all.ptt/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+$install = [scriptblock]::Create((irm https://github.com/Bl4ckyou/all.ptt/releases/latest/download/install.ps1))
+& $install -Uninstall
+```
+
+### Manual download
 
 | Platform | Asset |
 | --- | --- |
@@ -292,28 +320,81 @@ chmod +x ptt-0.1.0-linux-x64
 ./ptt-0.1.0-linux-x64
 ```
 
-Then open <http://127.0.0.1:4750>. Use `--version` to check what you are
-running. The executable creates `.backends/` and `.ptt/` next to its working
-directory, so start it from a dedicated folder or set `PTT_BACKEND_ROOT`.
-On macOS, downloaded binaries are quarantined: allow the file in **System
-Settings → Privacy & Security**, or run
-`xattr -d com.apple.quarantine ptt-0.1.0-darwin-arm64`.
+Then open <http://127.0.0.1:4750>. Use `--open` to open the browser
+automatically, and `--version` to check what you are running. The executable
+creates `.backends/` and `.ptt/` next to its working directory, so start it from
+a dedicated folder or set `PTT_BACKEND_ROOT` (the installer does this for you).
 
-To build the executables locally (Bun required, no cross toolchain needed):
+## Updates
+
+Standalone binaries update themselves from GitHub releases:
+
+```bash
+ptt --check-update
+ptt --update
+```
+
+The **Manage** page also shows a banner when a new version is available, with a
+single **Update all.ptt** button that downloads, verifies, replaces the binary
+and restarts the server automatically. A git checkout keeps the existing
+**Update project** button instead.
+
+Downloads are verified against the release `SHA256SUMS`. When the release is
+signed, `SHA256SUMS.asc` is published as well, so the checksums can be verified
+with `gpg --verify SHA256SUMS.asc SHA256SUMS`. The updater refuses a download
+whose checksum does not match.
+
+## Code signing
+
+The executables are currently **unsigned**: trusted signing requires a
+certificate owned by the project, so it cannot be fabricated locally.
+
+- **Windows**: SmartScreen may warn on first launch. A trusted Authenticode
+  signature requires an OV/EV certificate, Azure Trusted Signing, or a free
+  open-source account such as SignPath. The release workflow supports a PFX
+  through `WINDOWS_CERTIFICATE` and `WINDOWS_CERTIFICATE_PASSWORD`. The Windows
+  executable already carries an icon, version resource and publisher metadata.
+- **macOS**: Gatekeeper blocks quarantined binaries from browsers unless they
+  are signed with a Developer ID and notarized by Apple (paid Developer Program).
+  The shell installer downloads with `curl`, which avoids the quarantine flag,
+  so the recommended install path works without notarization. The workflow
+  supports `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+  `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID` and
+  `APPLE_APP_PASSWORD` for signing and notarization.
+- **Linux**: there is no OS-wide signing authority. Releases publish SHA-256
+  checksums and optionally a GPG signature (`GPG_PRIVATE_KEY`, `GPG_KEY_ID`).
+
+Antivirus false positives on unsigned, freshly built executables are common.
+Verify the checksum, then report the file to your antivirus vendor and to
+Microsoft at <https://www.microsoft.com/en-us/wdsi/filesubmission>. Signing,
+stable release channels and reputation over time are the durable fixes.
+
+## Build a standalone binary
+
+Bun is the only build requirement; no cross-compilation toolchain is needed.
 
 ```bash
 npm run build:binary    # current platform
-npm run build:binaries  # all release targets
+npm run build:binaries  # every target
 ```
 
-Output goes to `dist/binaries/` with a `SHA256SUMS` file. The release workflow
-checks that the tag matches `package.json`, runs the full test suite, builds
-every target and publishes the GitHub release:
+Output goes to `dist/binaries/` with a `SHA256SUMS` file. Windows metadata and
+the icon are embedded when the build runs on Windows. The release workflow runs
+the full test suite on Linux, macOS and Windows, then checks that the tag
+matches `package.json`, builds each target on its native OS, signs it when the
+corresponding secrets exist, and publishes the GitHub release:
 
 ```bash
 git tag v0.1.0
 git push origin master --tags
 ```
+
+## Platform support
+
+Unit tests, architecture checks and the binary smoke test run on Linux, macOS
+and Windows in CI. Backend discovery and launching are handled by generic,
+data-driven code; a platform without a matching prebuilt backend still works
+with a local binary or an external OpenAI-compatible server.
 
 ## Configuration reference
 

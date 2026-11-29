@@ -9,6 +9,8 @@ import type {
   ProjectMeta,
   ProviderSummary,
   RunningBackendInfo,
+  SystemInfo,
+  UpdateInfo,
 } from './types.js';
 
 export interface State {
@@ -36,6 +38,8 @@ export interface State {
   running: RunningBackendInfo[];
   job: JobInfo | null;
   updateReady: boolean;
+  system: SystemInfo | null;
+  update: UpdateInfo | null;
   projects: ProjectMeta[];
   projectId: string | null;
   projectNotes: string;
@@ -68,6 +72,8 @@ export const state: State = {
   running: [],
   job: null,
   updateReady: false,
+  system: null,
+  update: null,
   projects: [],
   projectId: null,
   projectNotes: '',

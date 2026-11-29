@@ -21,9 +21,16 @@ const targets = [
 ];
 
 const current = `${process.platform}-${process.arch}`;
+const requested = process.argv
+  .filter((argument) => argument.startsWith('--targets='))
+  .flatMap((argument) => argument.slice('--targets='.length).split(','))
+  .map((value) => value.trim())
+  .filter(Boolean);
 const selected = process.argv.includes('--all')
   ? targets
-  : targets.filter((target) => target.key === current);
+  : requested.length > 0
+    ? targets.filter((target) => requested.includes(target.key))
+    : targets.filter((target) => target.key === current);
 
 if (selected.length === 0) {
   console.error(`No Bun target for ${current}. Supported: ${targets.map((t) => t.key).join(', ')}.`);
@@ -33,13 +40,36 @@ if (selected.length === 0) {
 await rm(outDir, { recursive: true, force: true });
 await mkdir(outDir, { recursive: true });
 
+const windowsVersion = (() => {
+  const parts = packageJson.version.replace(/-.*$/, '').split('.').slice(0, 3);
+  while (parts.length < 3) parts.push('0');
+  return [...parts, '0'].join('.');
+})();
+
 for (const target of selected) {
-  const name = `ptt-${packageJson.version}-${target.key}${target.key.startsWith('windows') ? '.exe' : ''}`;
-  const result = spawnSync(
-    'bun',
-    ['build', entry, '--compile', `--target=${target.bun}`, '--outfile', join(outDir, name)],
-    { cwd: root, stdio: 'inherit' },
-  );
+  const windows = target.key.startsWith('windows');
+  const name = `ptt-${packageJson.version}-${target.key}${windows ? '.exe' : ''}`;
+  const args = [
+    'build',
+    entry,
+    '--compile',
+    `--target=${target.bun}`,
+    '--outfile',
+    join(outDir, name),
+  ];
+  if (windows && process.platform === 'win32') {
+    args.push(
+      '--windows-icon=assets/icon.ico',
+      '--windows-title=all.ptt',
+      '--windows-publisher=all.ptt',
+      `--windows-version=${windowsVersion}`,
+      '--windows-description=Local AI, in your language.',
+      '--windows-copyright=GPL-3.0-only',
+    );
+  } else if (windows) {
+    console.warn('Windows metadata and icon need a Windows build host; cross-compiling without them.');
+  }
+  const result = spawnSync('bun', args, { cwd: root, stdio: 'inherit' });
   if (result.error) {
     console.error('bun is required for build:binary. See https://bun.sh');
     process.exit(1);

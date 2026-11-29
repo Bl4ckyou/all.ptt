@@ -16,8 +16,10 @@ import type {
   ProjectMeta,
   ProviderSummary,
   ReleaseSummary,
+  SystemInfo,
   TranslationSpeed,
   TranslationStatus,
+  UpdateInfo,
   ResolvedSettingInfo,
   SettingValue,
   StoredMessage,
@@ -181,6 +183,24 @@ export async function saveModelConfig(
     body: JSON.stringify({ path, settings }),
   });
   if (!response.ok) throw new Error('failed to save model config');
+}
+
+export async function getSystemInfo(): Promise<SystemInfo> {
+  const response = await fetch('/api/system/info');
+  if (!response.ok) throw new Error('failed to load system info');
+  return (await response.json()) as SystemInfo;
+}
+
+export async function getUpdateStatus(): Promise<UpdateInfo> {
+  const response = await fetch('/api/system/update-status');
+  if (!response.ok) throw new Error('failed to check for updates');
+  return (await response.json()) as UpdateInfo;
+}
+
+export async function updateBinary(): Promise<{ version: string | null }> {
+  const response = await fetch('/api/system/update-binary', { method: 'POST' });
+  if (!response.ok) throw new Error('binary update failed');
+  return (await response.json()) as { version: string | null };
 }
 
 export async function updateProject(): Promise<void> {

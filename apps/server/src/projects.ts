@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { writeFileAtomic } from '@ptt/core';
+import { writeFileAtomic } from '@ptt/backends';
 
 export interface ProjectMeta {
   id: string;

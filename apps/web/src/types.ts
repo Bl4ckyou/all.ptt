@@ -245,3 +245,21 @@ export interface TranslationCandidate {
   contextLength: number | null;
   targetLang: boolean;
 }
+
+export interface SystemInfo {
+  git: boolean;
+  dirty: boolean;
+  binary: boolean;
+  version: string;
+  instance: string;
+}
+
+export interface UpdateInfo {
+  standalone: boolean;
+  current: string;
+  latest: string | null;
+  available: boolean;
+  reason: string | null;
+  asset: string | null;
+  releaseUrl: string | null;
+}

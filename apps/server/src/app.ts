@@ -51,7 +51,9 @@ import { providersRoute } from './routes/providers.js';
 import {
   restartProjectRoute,
   systemInfoRoute,
+  updateBinaryRoute,
   updateProjectRoute,
+  updateStatusRoute,
 } from './routes/system.js';
 
 export function createApp(context: AppContext): Router {
@@ -97,6 +99,8 @@ export function createApp(context: AppContext): Router {
     .get('/api/projects/:id/conversations/:chatId', conversationRoute(context))
     .post('/api/projects/:id/conversations/:chatId/messages', appendMessageRoute(context))
     .get('/api/system/info', systemInfoRoute(context))
+    .get('/api/system/update-status', updateStatusRoute(context))
     .post('/api/system/update', updateProjectRoute(context))
+    .post('/api/system/update-binary', updateBinaryRoute(context))
     .post('/api/system/restart', restartProjectRoute(context));
 }

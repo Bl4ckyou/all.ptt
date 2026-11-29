@@ -9,8 +9,47 @@ permissions:
   contents: write
 
 jobs:
-  binaries:
+  checks:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Verify that the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
+      - run: npm run check
+      - run: npm run test:ui
+      - run: sh -n install.sh
+
+  binaries:
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            targets: linux-x64,linux-arm64
+            artifact: ptt-linux
+          - os: macos-latest
+            targets: darwin-x64,darwin-arm64
+            artifact: ptt-macos
+          - os: windows-latest
+            targets: windows-x64
+            artifact: ptt-windows
+    runs-on: ${{ matrix.os }}
+    env:
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,15 +60,53 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: npm ci
-      - name: Verify that the tag matches package.json
-        if: startsWith(github.ref, 'refs/tags/')
-        run: node scripts/check-release.mjs "$GITHUB_REF_NAME"
-      - run: npm run check
-      - run: npm run test:ui
-      - run: npm run build:binaries
+      - name: Build
+        run: |
+          npm run build:web
+          npm run assets
+          node scripts/build-binary.mjs --targets=${{ matrix.targets }}
+      - name: Sign Windows executable
+        if: runner.os == 'Windows' && env.WINDOWS_CERTIFICATE != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool not found' }
+          Get-ChildItem dist/binaries/*.exe | ForEach-Object {
+            & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD `
+              /tr http://timestamp.digicert.com /td SHA256 $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signing failed for $($_.Name)" }
+          }
+      - name: Sign and notarize macOS binaries
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATE != ''
+        run: |
+          CERT="$RUNNER_TEMP/cert.p12"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$CERT"
+          KEYCHAIN="$RUNNER_TEMP/all-ptt.keychain"
+          security create-keychain -p actions "$KEYCHAIN"
+          security unlock-keychain -p actions "$KEYCHAIN"
+          security import "$CERT" -k "$KEYCHAIN" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k actions "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          for binary in dist/binaries/ptt-*-darwin-*; do
+            codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$binary"
+            codesign --verify --strict --verbose=2 "$binary"
+          done
+          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_TEAM_ID" ] && [ -n "$APPLE_APP_PASSWORD" ]; then
+            for binary in dist/binaries/ptt-*-darwin-*; do
+              ARCHIVE="$RUNNER_TEMP/$(basename "$binary").zip"
+              ditto -c -k --keepParent "$binary" "$ARCHIVE"
+              xcrun notarytool submit "$ARCHIVE" --apple-id "$APPLE_ID" \
+                --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            done
+          fi
+      - name: Smoke test
+        run: node scripts/smoke-binary.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ptt-binaries
+          name: ${{ matrix.artifact }}
           path: dist/binaries/*
           if-no-files-found: error
 
@@ -37,16 +114,35 @@ jobs:
     needs: binaries
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    env:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: ptt-binaries
+          pattern: ptt-*
           path: dist/binaries
+          merge-multiple: true
+      - name: Rebuild and sign checksums
+        run: |
+          cd dist/binaries
+          rm -f SHA256SUMS SHA256SUMS.asc
+          sha256sum ptt-* > SHA256SUMS
+          cd ../..
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            echo "$GPG_PRIVATE_KEY" | base64 --decode | gpg --batch --import
+            key_args=()
+            [ -n "$GPG_KEY_ID" ] && key_args=(--local-user "$GPG_KEY_ID")
+            gpg --batch --yes --armor --detach-sign "${key_args[@]}" \
+              --output dist/binaries/SHA256SUMS.asc dist/binaries/SHA256SUMS
+          fi
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/binaries/* \
+          gh release create "$GITHUB_REF_NAME" \
+            dist/binaries/* install.sh install.ps1 assets/icon.png \
             --repo "$GITHUB_REPOSITORY" \
             --title "all.ptt $GITHUB_REF_NAME" \
             --generate-notes

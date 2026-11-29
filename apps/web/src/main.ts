@@ -21,6 +21,8 @@ import {
   getProviders,
   getProject,
   getProjects,
+  getSystemInfo,
+  getUpdateStatus,
   getConversation,
   appendMessage,
   createConversation,
@@ -39,6 +41,7 @@ import {
   startUpdate,
   stopBackend,
   streamChat,
+  updateBinary as updateBinaryRequest,
   updateProject as updateProjectRequest,
 } from './api.js';
 import { el } from './dom.js';
@@ -179,6 +182,7 @@ function setView(view: 'chat' | 'manage'): void {
   if (view === 'manage' && (state.error === 'error-provider' || state.error === 'error-no-model')) {
     state.error = null;
   }
+  if (view === 'manage') void refreshSystem();
   notify();
 }
 
@@ -293,6 +297,55 @@ async function updateProjectAction(): Promise<void> {
 
   state.busy = null;
   notify();
+}
+
+async function attempt<T>(task: Promise<T>): Promise<T | null> {
+  try {
+    return await task;
+  } catch {
+    return null;
+  }
+}
+
+async function refreshSystem(): Promise<void> {
+  state.system = await attempt(getSystemInfo());
+  state.update = state.system?.binary ? await attempt(getUpdateStatus()) : null;
+  notify();
+}
+
+async function waitForRestart(previousInstance: string | undefined): Promise<void> {
+  const started = Date.now();
+  while (Date.now() - started < 90_000) {
+    await new Promise((done) => setTimeout(done, 500));
+    try {
+      const response = await fetch('/api/system/info', { cache: 'no-store' });
+      if (!response.ok) continue;
+      const info = (await response.json()) as { instance?: string };
+      if (!previousInstance || (info.instance && info.instance !== previousInstance)) return;
+    } catch {
+      // the old process is exiting and the new one is not listening yet
+    }
+  }
+  throw new Error('restart timed out');
+}
+
+async function updateBinaryAction(): Promise<void> {
+  state.busy = 'status-updating';
+  state.error = null;
+  notify();
+
+  try {
+    const previousInstance = state.system?.instance;
+    await updateBinaryRequest();
+    state.busy = 'status-restarting';
+    notify();
+    await waitForRestart(previousInstance);
+    window.location.reload();
+  } catch {
+    state.busy = null;
+    state.error = 'error-update-app';
+    notify();
+  }
 }
 
 async function restartProjectAction(): Promise<void> {
@@ -633,6 +686,8 @@ const actions: Actions = {
   cancelJob: cancelJobAction,
   updateProject: updateProjectAction,
   restartProject: restartProjectAction,
+  refreshSystem,
+  updateBinary: updateBinaryAction,
   refreshProjects,
   createProject: createProjectAction,
   selectProject,
@@ -676,6 +731,7 @@ async function bootstrap(): Promise<void> {
   const { providers } = await getProviders();
   state.providers = providers;
   state.providerId = providers[0]?.id ?? null;
+  void refreshSystem();
 
   const sidebar = createSidebar(actions);
   const chat = createChat(actions);

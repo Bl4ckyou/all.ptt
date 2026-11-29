@@ -13,10 +13,25 @@ describe('parseCli', () => {
     if (action.kind !== 'print') return;
     expect(action.text).toContain('all.ptt 1.2.3');
     expect(action.text).toContain('PTT_BACKEND_ROOT');
+    expect(action.text).toContain('--update');
   });
 
   it('serves when no known flag is present', () => {
-    expect(parseCli([], '1.2.3')).toEqual({ kind: 'serve' });
-    expect(parseCli(['--unknown'], '1.2.3')).toEqual({ kind: 'serve' });
+    expect(parseCli([], '1.2.3')).toEqual({ kind: 'serve', open: false });
+    expect(parseCli(['--unknown'], '1.2.3')).toEqual({ kind: 'serve', open: false });
+    expect(parseCli(['--open'], '1.2.3')).toEqual({ kind: 'serve', open: true });
+  });
+
+  it('parses update commands', () => {
+    expect(parseCli(['--check-update'], '1.2.3')).toEqual({ kind: 'check-update' });
+    expect(parseCli(['--update'], '1.2.3')).toEqual({ kind: 'update' });
+  });
+
+  it('parses the restart helper command', () => {
+    expect(parseCli(['--restart-after', '42', '--port', '8080'], '1.2.3')).toEqual({
+      kind: 'restart',
+      pid: 42,
+      args: ['--port', '8080'],
+    });
   });
 });

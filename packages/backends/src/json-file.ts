@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { writeFileAtomic } from '@ptt/core';
+import { writeFileAtomic } from './atomic.js';
 
 export async function readJsonFile<T>(path: string): Promise<T | null> {
   try {
