@@ -508,7 +508,11 @@
       "--parallel",
       "{parallel}",
       "--ctx-size",
-      "{context}"
+      "{context}",
+      "--threads",
+      "{threads}",
+      "--gpu-layers",
+      "0"
     ],
     "health": "/health"
   }

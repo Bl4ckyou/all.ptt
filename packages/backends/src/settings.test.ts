@@ -80,24 +80,15 @@ describe('buildSettingArgs', () => {
     expect(args).toEqual(['--ctx-size', '4096', '--jinja']);
   });
 
-  it('skips enum values that the backend does not advertise', () => {
+  it('lets a value unknown to the current catalog reach the backend', () => {
     const enumBackend = backend({ mode: '--mode' });
     const catalog: SettingsCatalog = {
       mode: { type: 'enum', category: 'performance', choices: ['fast', 'slow'] },
     };
-    expect(buildSettingArgs(enumBackend, catalog, { mode: 'turbo' })).toEqual([]);
-    expect(buildSettingArgs(enumBackend, catalog, { mode: 'slow' })).toEqual(['--mode', 'slow']);
-  });
-
-  it('also validates enum choices declared by the backend mapping', () => {
-    const mapped = backend({
-      mode: { flag: '--mode', choices: ['fast', 'slow'] },
-    });
-    const catalog: SettingsCatalog = {
-      mode: { type: 'enum', category: 'performance' },
-    };
-    expect(buildSettingArgs(mapped, catalog, { mode: 'turbo' })).toEqual([]);
-    expect(buildSettingArgs(mapped, catalog, { mode: 'fast' })).toEqual(['--mode', 'fast']);
+    expect(buildSettingArgs(enumBackend, catalog, { mode: 'turbo' })).toEqual([
+      '--mode',
+      'turbo',
+    ]);
   });
 
   it('picks a coherent capability variant and never mixes flags', () => {

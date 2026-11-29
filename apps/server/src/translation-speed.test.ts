@@ -25,6 +25,7 @@ describe('speedConfig', () => {
     ]);
     expect(config.maxConcurrency).toBe(5);
     expect(totalContext(config)).toBe(4096 * 5);
+    expect(totalContext(config, 2)).toBe(4096 * 2);
   });
 });
 

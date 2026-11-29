@@ -27,7 +27,7 @@ export interface TranslationConfig {
   model: string;
 }
 
-export const TRANSLATION_CACHE_VERSION = 6;
+export const TRANSLATION_CACHE_VERSION = 7;
 
 function hash(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 32);

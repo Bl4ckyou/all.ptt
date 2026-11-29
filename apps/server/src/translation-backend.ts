@@ -1,6 +1,7 @@
 import { createWriteStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { copyFile, mkdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
-import { totalmem } from 'node:os';
+import { cpus, freemem, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   BackendLauncher,
@@ -142,6 +143,19 @@ function targetLang(locale: string): string {
 
 function publicModelPath(root: string, file: string): string {
   return join(root, '.ptt', 'translation', file);
+}
+
+async function availableMemoryBytes(): Promise<number> {
+  if (process.platform === 'linux') {
+    try {
+      const text = await readFile('/proc/meminfo', 'utf8');
+      const match = text.match(/^MemAvailable:\s+(\d+) kB/m);
+      if (match) return Number(match[1]) * 1024;
+    } catch {
+      // fall through to os.freemem
+    }
+  }
+  return freemem();
 }
 
 export async function findTranslationCandidates(
@@ -399,6 +413,7 @@ export class TranslationManager {
   private starting: Promise<void> | null = null;
   private readonly speedConfig = speedConfig(totalmem());
   private speed: TranslationSpeed = normalSpeed(this.speedConfig);
+  private runtimeConcurrency: number | null = null;
   private readonly settingsPath: string;
 
   constructor(
@@ -469,7 +484,14 @@ export class TranslationManager {
   }
 
   concurrency(): number {
-    return concurrencyFor(this.speedConfig, this.speed);
+    return this.runtimeConcurrency ?? concurrencyFor(this.speedConfig, this.speed);
+  }
+
+  /** Free the temporary engine before another backend starts. */
+  release(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    this.stopBackend();
   }
 
   async setSpeed(speed: TranslationSpeed): Promise<TranslationStatus> {
@@ -515,7 +537,7 @@ export class TranslationManager {
 
   private scheduleIdleStop(): void {
     if (this.idleTimer) clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => this.stopBackend(), 90_000);
+    this.idleTimer = setTimeout(() => this.stopBackend(), 15_000);
     this.idleTimer.unref?.();
   }
 
@@ -523,6 +545,7 @@ export class TranslationManager {
     if (this.running) this.launcher.stop(this.running.providerId);
     this.running = null;
     this.active = null;
+    this.runtimeConcurrency = null;
     this.registry.remove(PROVIDER_ID);
   }
 
@@ -543,6 +566,13 @@ export class TranslationManager {
     const binary = await this.findBackendBinary();
     if (!binary) throw new Error('no translation backend is installed');
 
+    const freeGb = (await availableMemoryBytes()) / 1024 ** 3;
+    if (freeGb < 1.5) {
+      throw new Error('not enough free memory to start the translation model');
+    }
+    this.runtimeConcurrency = freeGb < 4 ? 1 : this.concurrency();
+    const threads = Math.max(1, Math.min(4, Math.floor(cpus().length / 2)));
+
     if (this.running) this.launcher.stop(this.running.providerId);
     this.running = await this.launcher.launch({
       binary,
@@ -551,8 +581,9 @@ export class TranslationManager {
       local: { baseArgs: this.launch.baseArgs, health: this.launch.health },
       vars: {
         alias: this.launch.alias,
-        parallel: String(this.speedConfig.maxConcurrency),
-        context: String(totalContext(this.speedConfig)),
+        parallel: String(this.runtimeConcurrency),
+        context: String(totalContext(this.speedConfig, this.runtimeConcurrency)),
+        threads: String(threads),
       },
     });
 

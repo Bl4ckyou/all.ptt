@@ -161,7 +161,7 @@ describe('TranslationService', () => {
     expect(translator.calls).toHaveLength(0);
 
     const stored = JSON.parse(await readFile(join(root, '.ptt', 'translations', 'fr.json'), 'utf8'));
-    expect(stored.version).toBe(6);
+    expect(stored.version).toBe(7);
     expect(stored.entries[key]).toBe('Bonjour');
     expect(stored.entries[legacyKey]).toBe('Ancienne traduction');
   });

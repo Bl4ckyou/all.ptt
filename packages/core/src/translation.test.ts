@@ -42,6 +42,16 @@ describe('protectTokens', () => {
     expect(tokens).toEqual([]);
   });
 
+  it('protects angle metavars and bracketed defaults', () => {
+    const text = 'Use --spec-type <type> (default: 0) [default: 0] and --threads <N>.';
+    const { masked, tokens } = protectTokens(text);
+    expect(tokens).toContain('<type>');
+    expect(tokens).toContain('<N>');
+    expect(tokens).toContain('[default: 0]');
+    expect(masked).not.toContain('<type>');
+    expect(restoreTokens(masked, tokens)).toBe(text);
+  });
+
   it('segments quoted enum values and keeps them intact', () => {
     const segments = segmentText("levels: 'default', 'low' or \"high\".");
     expect(segments.filter((segment) => segment.kind === 'value').map((segment) => segment.text)).toEqual([

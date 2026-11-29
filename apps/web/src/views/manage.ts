@@ -539,26 +539,28 @@ export function createManage(actions: Actions): Manage {
         }
       }
 
-      const options: HTMLOptionElement[] = [];
-      if (setting.default === undefined) {
-        options.push(option('', '—', current === undefined || current === ''));
-      }
-      for (const choice of choices) options.push(option(choice, choice, choice === current));
-
-      return el(
-        'select',
-        {
-          class: 'control',
-          on: {
-            change: (event) => {
-              configValues[setting.id] = (event.target as HTMLSelectElement).value;
-              updateEstimate();
-              refreshSettingsVisibility();
-            },
+      const listId = `enum-choices-${setting.id}`;
+      const input = el('input', {
+        class: 'control',
+        value: current === undefined ? '' : String(current),
+        attrs: { list: listId, autocomplete: 'off' },
+        on: {
+          input: (event) => {
+            const raw = (event.target as HTMLInputElement).value;
+            if (raw === '') delete configValues[setting.id];
+            else configValues[setting.id] = raw;
+            updateEstimate();
+            refreshSettingsVisibility();
           },
         },
-        options,
+      });
+      const datalist = el(
+        'datalist',
+        { attrs: { id: listId } },
+        choices.map((choice) => option(choice, choice, false)),
       );
+
+      return el('div', { class: 'enum-control' }, [input, datalist]);
     }
 
     const attrs: Record<string, string> = { type: setting.type === 'number' ? 'number' : 'text' };
@@ -775,13 +777,11 @@ export function createManage(actions: Actions): Manage {
   }
 
   function setSelectValue(id: string, value: string): void {
-    const select = configRows.get(id)?.element.querySelector('select');
-    if (!select) return;
-
-    if (![...select.options].some((choice) => choice.value === value)) {
-      select.append(option(value, value, false));
-    }
-    select.value = value;
+    const control = configRows
+      .get(id)
+      ?.element.querySelector<HTMLInputElement | HTMLSelectElement>('input.control, select.control');
+    if (!control) return;
+    control.value = value;
   }
 
   function plamoPanel(): HTMLElement {
@@ -1233,22 +1233,28 @@ export function createManage(actions: Actions): Manage {
       // picks one: nothing implicit is ever passed to the backend.
       configValues = defaultValues(configSettings, config?.settings ?? {});
 
-      // Values saved with another backend may use different enum names. Drop
-      // them before rendering the controls instead of passing them through.
-      for (const setting of configSettings) {
-        if (setting.type !== 'enum' || !setting.choices) continue;
-        const value = configValues[setting.id];
-        if (
-          typeof value === 'string' &&
-          value !== '' &&
-          !setting.choices.includes(value)
-        ) {
-          delete configValues[setting.id];
-        }
+      // A secondary speculative stage composed with another backend's name
+      // would produce an invalid --spec-type. Other enum values are kept so a
+      // new value unknown to an older catalog can still be typed.
+      const secondarySetting = configSettings.find((entry) => entry.id === 'spec-type-secondary');
+      const secondaryValue = configValues['spec-type-secondary'];
+      if (
+        secondarySetting?.choices &&
+        typeof secondaryValue === 'string' &&
+        secondaryValue !== '' &&
+        !secondarySetting.choices.includes(secondaryValue)
+      ) {
+        delete configValues['spec-type-secondary'];
       }
 
+      const specSetting = configSettings.find((entry) => entry.id === 'spec-type');
       const draftPath = configValues['draft-model'];
-      if (typeof draftPath === 'string' && !configValues['spec-type']) {
+      const currentSpec = configValues['spec-type'];
+      if (
+        typeof draftPath === 'string' &&
+        specSetting?.choices &&
+        (!currentSpec || !specSetting.choices.includes(String(currentSpec)))
+      ) {
         const name = draftPath.split(/[/\\]/).pop() ?? draftPath;
         const file = [...state.drafts, ...state.localModels].find(
           (entry) => entry.path === draftPath,

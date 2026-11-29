@@ -67,7 +67,8 @@ data-driven and editable.
 
 ## Quick start
 
-Requirements: Node.js 20 or newer, npm, and optionally one AI backend.
+Requirements: Node.js 22 or newer, npm, and optionally one AI backend. The
+project is tested on Node 26 LTS (see `.nvmrc`).
 
 ```bash
 npm install

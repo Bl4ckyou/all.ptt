@@ -180,10 +180,6 @@ export function buildSettings(
 
     const override = resolveSettingMapping(mapping, available);
     if (!override) continue;
-    if (definition.type === 'enum') {
-      const choices = override.choices ?? definition.choices;
-      if (choices && !choices.includes(String(value))) continue;
-    }
 
     if (override.env) {
       if (definition.type === 'boolean') {

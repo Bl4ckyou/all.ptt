@@ -13,8 +13,11 @@ export interface SpeedConfig {
 
 export const SLOT_CONTEXT = 4096;
 
-export function totalContext(config: SpeedConfig): number {
-  return SLOT_CONTEXT * config.maxConcurrency;
+export function totalContext(
+  config: SpeedConfig,
+  concurrency = config.maxConcurrency,
+): number {
+  return SLOT_CONTEXT * concurrency;
 }
 
 export function speedConfig(totalBytes: number): SpeedConfig {
