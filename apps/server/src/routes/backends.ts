@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import {
   BackendLaunchError,
   buildSettings,
@@ -9,6 +10,7 @@ import {
   recommendBackend,
   resolveBackend,
   resolveInstalledBinary,
+  resolveLocalTemplate,
   resolveSettings,
   selectAsset,
   toAssets,
@@ -283,7 +285,7 @@ export function launchBackendRoute(context: AppContext): Handler {
     const body = await readJsonOrError<LaunchBody>(req, res);
     if (!body) return;
 
-    if (!body.modelPath || !body.modelPath.toLowerCase().endsWith('.gguf')) {
+    if (!body.modelPath) {
       sendError(res, 400, 'error.bad_model');
       return;
     }
@@ -297,6 +299,17 @@ export function launchBackendRoute(context: AppContext): Handler {
 
       const backendId = resolved.backendId;
       const backend = context.manifest.backends[backendId];
+      const modelKind = backend?.local?.modelKind ?? 'gguf';
+      if (modelKind === 'directory') {
+        const info = await stat(body.modelPath).catch(() => null);
+        if (!info?.isDirectory()) {
+          sendError(res, 400, 'error.bad_model');
+          return;
+        }
+      } else if (!body.modelPath.toLowerCase().endsWith('.gguf')) {
+        sendError(res, 400, 'error.bad_model');
+        return;
+      }
       const effective = backend
         ? await resolveBackend(resolved.record.binary, backend, context.manifest.settings)
         : null;
@@ -317,7 +330,7 @@ export function launchBackendRoute(context: AppContext): Handler {
         port: body.port,
         extraArgs: built.args,
         env: built.env,
-        local: backend?.local ?? context.manifest.defaults.local,
+        local: resolveLocalTemplate(backend?.local, context.manifest.defaults.local),
       });
 
       context.registry.add(

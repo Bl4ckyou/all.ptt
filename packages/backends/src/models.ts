@@ -1,6 +1,6 @@
 import { realpath, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { readJsonFile, writeJsonFile } from './json-file.js';
 import {
   classifyGguf,
@@ -26,6 +26,7 @@ export interface LocalModel {
   hasMtp?: boolean;
   chatTemplate?: string | null;
   tags?: string[];
+  format?: 'gguf' | 'hf';
 }
 
 export interface AuxiliaryFile extends LocalModel {
@@ -174,7 +175,7 @@ async function collect(
         if (!Array.isArray(cached.file.tags)) {
           // Older index entry: refresh it to include general.tags.
         } else {
-          files.push({ ...cached.file, path: full });
+          files.push({ ...cached.file, path: full, format: cached.file.format ?? 'gguf' });
           continue;
         }
       }
@@ -215,6 +216,7 @@ async function collect(
         hasMtp: signature?.hasMtp ?? false,
         chatTemplate: signature?.chatTemplate ?? null,
         tags: signature?.tags ?? [],
+        format: 'gguf',
         ...(kind === 'draft' ? { category: classification.category } : {}),
       };
       files.push(scanned);
@@ -230,6 +232,109 @@ export interface LocalFiles {
   models: LocalModel[];
   drafts: LocalModel[];
   auxiliary: AuxiliaryFile[];
+}
+
+function huggingFaceRepoName(directory: string): string {
+  const parts = directory.split(/[/\\]/).pop() ?? directory;
+  const trimmed = parts.replace(/^models--/, '');
+  const [owner, ...rest] = trimmed.split('--');
+  return rest.length > 0 ? `${owner}/${rest.join('--')}` : trimmed;
+}
+
+// Hugging Face snapshots are directories (config.json + safetensors), not GGUF
+// files. They are needed by engines such as vLLM.
+async function addHuggingFaceDir(
+  path: string,
+  name: string,
+  files: ScannedFile[],
+  seen: Set<string>,
+): Promise<void> {
+  const real = await realpath(path).catch(() => null);
+  if (!real || seen.has(real)) return;
+
+  let entries = [];
+  try {
+    entries = await readdir(path, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  if (!entries.some((entry) => entry.name === 'config.json')) return;
+
+  const weights = entries.filter(
+    (entry) => entry.isFile() && /\.(safetensors|bin|pt)$/i.test(entry.name),
+  );
+  if (weights.length === 0) return;
+
+  let size = 0;
+  for (const entry of entries) {
+    const info = await stat(join(path, entry.name)).catch(() => null);
+    if (info?.isFile()) size += info.size;
+  }
+
+  seen.add(real);
+  files.push({
+    path,
+    name,
+    size,
+    source: 'huggingface',
+    kind: 'model',
+    format: 'hf',
+    architecture: null,
+    blockCount: null,
+    embeddingLength: null,
+    contextLength: null,
+    quantization: null,
+    hasMtp: false,
+    chatTemplate: null,
+    tags: [],
+  });
+}
+
+// Hugging Face snapshots are directories (config.json + safetensors), not GGUF
+// files. They are needed by engines such as vLLM. A configured model directory
+// may itself be one HF model or contain several.
+async function scanHuggingFaceDirs(
+  roots: string[],
+  files: ScannedFile[],
+  seen: Set<string>,
+): Promise<void> {
+  for (const root of roots) {
+    await addHuggingFaceDir(root, basename(root), files, seen);
+
+    let entries = [];
+    try {
+      entries = await readdir(root, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+
+      if (!entry.name.startsWith('models--')) {
+        await addHuggingFaceDir(join(root, entry.name), entry.name, files, seen);
+        continue;
+      }
+
+      const snapshots = join(root, entry.name, 'snapshots');
+      let revisions = [];
+      try {
+        revisions = await readdir(snapshots, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+
+      for (const revision of revisions) {
+        if (!revision.isDirectory()) continue;
+        await addHuggingFaceDir(
+          join(snapshots, revision.name),
+          huggingFaceRepoName(entry.name),
+          files,
+          seen,
+        );
+      }
+    }
+  }
 }
 
 let scanCache: { key: string; expires: number; value: LocalFiles } | null = null;
@@ -256,6 +361,8 @@ async function performScan(extraDirs: string[]): Promise<LocalFiles> {
     visitedDirs.add(real);
     await collect(directory, 'local', files, seen, index, visitedDirs);
   }
+
+  await scanHuggingFaceDirs([...huggingFaceCacheDirs(), ...extraDirs], files, seen);
 
   const models = files
     .filter((file) => file.kind === 'model')

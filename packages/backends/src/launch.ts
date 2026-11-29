@@ -138,6 +138,26 @@ function quote(value: string): string {
   return /[\s"'$`\\]/.test(value) ? `"${value.replaceAll('"', '\\"')}"` : value;
 }
 
+// Merge a custom/local backend descriptor with the data defaults, and replace
+// the model flag in the default template when the backend declares another one.
+export function resolveLocalTemplate(
+  local: LocalBackend | undefined,
+  defaults: LocalBackend | undefined,
+): LocalBackend | undefined {
+  const merged = { ...(defaults ?? {}), ...(local ?? {}) };
+  const baseArgs = local?.baseArgs?.length ? local.baseArgs : defaults?.baseArgs;
+  if (!baseArgs || baseArgs.length === 0) return Object.keys(merged).length > 0 ? merged : undefined;
+
+  const modelArg = local?.modelArg ?? defaults?.modelArg;
+  const modelIndex = baseArgs.indexOf('{model}');
+  if (modelArg && modelIndex > 0) {
+    const copy = [...baseArgs];
+    copy[modelIndex - 1] = modelArg;
+    return { ...merged, baseArgs: copy };
+  }
+  return { ...merged, baseArgs: [...baseArgs] };
+}
+
 export function formatCommand(binary: string, args: string[]): string {
   return [binary, ...args].map(quote).join(' ');
 }

@@ -96,6 +96,7 @@ export interface LocalBackend {
   strategy?: 'process' | 'managed';
   stopArgs?: string[];
   readyTimeoutMs?: number;
+  modelKind?: 'gguf' | 'directory';
 }
 
 export interface BackendEntry {

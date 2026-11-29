@@ -2,7 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BackendLauncher, BackendLaunchError, findFreePort, formatCommand } from './launch.js';
+import {
+  BackendLauncher,
+  BackendLaunchError,
+  findFreePort,
+  formatCommand,
+  resolveLocalTemplate,
+} from './launch.js';
 
 const temporaryDirectories: string[] = [];
 
@@ -21,6 +27,16 @@ describe('formatCommand', () => {
     expect(formatCommand('/opt/llama-server', ['-m', '/models/my model.gguf'])).toBe(
       '/opt/llama-server -m "/models/my model.gguf"',
     );
+  });
+});
+
+describe('resolveLocalTemplate', () => {
+  it('fills a missing template from defaults and honours a custom model flag', () => {
+    const defaults = { baseArgs: ['-m', '{model}', '--host', '{host}', '--port', '{port}'] };
+    expect(resolveLocalTemplate(undefined, defaults)?.baseArgs).toEqual(defaults.baseArgs);
+    expect(
+      resolveLocalTemplate({ binary: '/opt/server', modelArg: '--model' }, defaults)?.baseArgs,
+    ).toEqual(['--model', '{model}', '--host', '{host}', '--port', '{port}']);
   });
 });
 

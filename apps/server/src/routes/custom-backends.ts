@@ -40,6 +40,7 @@ interface LocalBody {
   baseArgs?: string[];
   health?: string;
   modelArg?: string;
+  modelKind?: 'gguf' | 'directory';
 }
 
 export function addLocalBackendRoute(context: AppContext): Handler {
@@ -79,6 +80,7 @@ export function addLocalBackendRoute(context: AppContext): Handler {
         baseArgs: Array.isArray(body.baseArgs) ? body.baseArgs.filter((arg) => typeof arg === 'string') : undefined,
         health: typeof body.health === 'string' ? body.health : undefined,
         modelArg: typeof body.modelArg === 'string' ? body.modelArg : undefined,
+        modelKind: body.modelKind === 'directory' ? 'directory' : 'gguf',
       },
     };
 
@@ -138,6 +140,7 @@ interface GithubBody {
   tag?: string;
   asset?: string;
   binaryName?: string;
+  modelKind?: 'gguf' | 'directory';
 }
 
 export function addGithubBackendRoute(context: AppContext): Handler {
@@ -199,6 +202,7 @@ export function addGithubBackendRoute(context: AppContext): Handler {
       settings: {},
       kind: 'github',
       custom: true,
+      local: { modelKind: body.modelKind === 'directory' ? 'directory' : 'gguf' },
     };
 
     const store = await readCustomBackends(context.root);

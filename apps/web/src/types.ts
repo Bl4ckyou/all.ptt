@@ -51,6 +51,7 @@ export interface LocalBackendInput {
   path: string;
   modelArg?: string;
   health?: string;
+  modelKind?: 'gguf' | 'directory';
 }
 
 export interface GithubBackendInput {
@@ -60,6 +61,7 @@ export interface GithubBackendInput {
   tag: string;
   asset: string;
   binaryName?: string;
+  modelKind?: 'gguf' | 'directory';
 }
 
 export interface RunningBackendInfo {
@@ -128,6 +130,7 @@ export interface LocalModelInfo {
   hasMtp?: boolean;
   chatTemplate?: string | null;
   tags?: string[];
+  format?: 'gguf' | 'hf';
 }
 
 export interface AuxiliaryFile extends LocalModelInfo {

@@ -85,6 +85,29 @@ describe('scanLocalFiles', () => {
     expect((await scanLocalFiles([models], { force: true })).models).toHaveLength(2);
   });
 
+  it('finds Hugging Face snapshot directories for directory-based engines', async () => {
+    const root = await workspace();
+    const hub = join(root, 'hub');
+    process.env.HF_HUB_CACHE = hub;
+    const snapshot = join(hub, 'models--org--repo', 'snapshots', 'abc123');
+    await mkdir(snapshot, { recursive: true });
+    await writeFile(join(snapshot, 'config.json'), '{"model_type":"test"}');
+    await writeFile(join(snapshot, 'model.safetensors'), Buffer.alloc(4096));
+
+    setModelScanIndex(join(root, 'scan.json'));
+    clearModelScanCache();
+
+    const files = await scanLocalFiles([]);
+    const hf = files.models.filter((model) => model.format === 'hf');
+    expect(hf).toHaveLength(1);
+    expect(hf[0]).toMatchObject({
+      name: 'org/repo',
+      format: 'hf',
+      path: snapshot,
+    });
+    expect(hf[0].size).toBeGreaterThan(4096);
+  });
+
   it.skipIf(process.platform === 'win32')(
     'follows symlinked model directories and indexes ignored GGUFs',
     async () => {

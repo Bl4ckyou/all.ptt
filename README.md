@@ -321,6 +321,8 @@ Add an entry to `backends.json`:
   `{alias}`, `{parallel}` and `{context}` placeholders, plus optional `env`
 - a launch strategy: `process` (default) or `managed` with `stopArgs` and
   `readyTimeoutMs` for controllers such as Strata that daemonize their engine
+- `modelKind`: `gguf` (default) or `directory` for engines such as vLLM that
+  consume a Hugging Face folder instead of a single GGUF
 - semantic setting mappings
 - suggested speculative types per draft category
 

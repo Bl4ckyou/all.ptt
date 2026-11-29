@@ -29,7 +29,7 @@ export function baseArchitecture(architecture: string | null | undefined): strin
 
 // Match a multimodal projector to a model, using repository and name tokens.
 export function mmprojMatchScore(file: LocalModelInfo, model: LocalModelInfo | null): number {
-  if (!model) return 0;
+  if (!model || file.format === 'hf') return 0;
 
   let score = 0;
   if (repositoryKey(file.path) === repositoryKey(model.path)) score += 100;
@@ -43,7 +43,7 @@ export function mmprojMatchScore(file: LocalModelInfo, model: LocalModelInfo | n
 
 // Match a draft/assistant model using GGUF metadata first, then names.
 export function draftMatchScore(file: LocalModelInfo, model: LocalModelInfo | null): number {
-  if (!model) return 0;
+  if (!model || file.format === 'hf') return 0;
 
   let score = 0;
   const fileArchitecture = baseArchitecture(file.architecture);

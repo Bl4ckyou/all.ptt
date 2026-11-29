@@ -3,7 +3,7 @@ import { el, option } from '../dom.js';
 import { t } from '../i18n.js';
 import { icon } from '../icons.js';
 
-function field(label: string, input: HTMLInputElement): HTMLElement {
+function field(label: string, input: HTMLElement): HTMLElement {
   return el('div', { class: 'setting-row' }, [
     el('div', { class: 'setting-info' }, [el('span', { class: 'setting-name', text: label })]),
     input,
@@ -22,6 +22,14 @@ export function openAddBackendModal(actions: Actions, onDone: () => void): void 
 
   const repoInput = el('input', { class: 'control', attrs: { placeholder: 'owner/repository' } });
   const binaryInput = el('input', { class: 'control' });
+  const modelKindSelect = el(
+    'select',
+    { class: 'control' },
+    [
+      option('gguf', t('backend-model-kind-gguf'), true),
+      option('directory', t('backend-model-kind-directory'), false),
+    ],
+  );
   const assetSelect = el('select', { class: 'control' });
   const assets = new Map<string, { tag: string; asset: string }>();
 
@@ -123,6 +131,7 @@ export function openAddBackendModal(actions: Actions, onDone: () => void): void 
                 path: pathInput.value.trim(),
                 modelArg: modelArgInput.value.trim() || undefined,
                 health: healthInput.value.trim() || undefined,
+                modelKind: modelKindSelect.value === 'directory' ? 'directory' : 'gguf',
               })
             : (() => {
                 const choice = assets.get(assetSelect.value);
@@ -134,6 +143,7 @@ export function openAddBackendModal(actions: Actions, onDone: () => void): void 
                   tag: choice.tag,
                   asset: choice.asset,
                   binaryName: binaryInput.value.trim() || undefined,
+                  modelKind: modelKindSelect.value === 'directory' ? 'directory' : 'gguf',
                 });
               })();
 
@@ -171,6 +181,7 @@ export function openAddBackendModal(actions: Actions, onDone: () => void): void 
       el('div', { class: 'segmented' }, [localTab, githubTab]),
       field(t('backend-id'), idInput),
       field(t('backend-label'), labelInput),
+      field(t('backend-model-kind'), modelKindSelect),
       localPanel,
       githubPanel,
       error,

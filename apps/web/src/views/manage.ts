@@ -1414,9 +1414,11 @@ export function createManage(actions: Actions): Manage {
           icon('model', 'icon small'),
           model.name,
         ]),
-        ...(model.quantization
-          ? [el('span', { class: 'model-quant', text: model.quantization })]
-          : []),
+        ...(model.format === 'hf'
+          ? [el('span', { class: 'model-quant', text: t('manage-format-hf') })]
+          : model.quantization
+            ? [el('span', { class: 'model-quant', text: model.quantization })]
+            : []),
       ]),
       el('span', { class: 'manage-line muted', text: formatBytes(model.size) }),
       el('div', { class: 'model-card-actions' }, [
