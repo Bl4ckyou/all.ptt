@@ -178,6 +178,86 @@ export async function collectHardcoded(root) {
     visit(sourceFile);
 
     const where = relative(root, file).split(sep).join('/');
+
+    // Comments are not executable, but they can still hide stale backend
+    // knowledge (a flag, a backend name, a TODO that is no longer true).
+    const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text);
+    for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+      if (
+        token !== ts.SyntaxKind.SingleLineCommentTrivia &&
+        token !== ts.SyntaxKind.MultiLineCommentTrivia
+      ) {
+        continue;
+      }
+      const comment = scanner.getTokenText();
+      const line = sourceFile.getLineAndCharacterOfPosition(scanner.getTokenPos()).line + 1;
+      const body = comment
+        .replace(/^\/\//, '')
+        .replace(/^\/\*|\*\/$/g, '')
+        .replace(/^\s*\*\s?/gm, '')
+        .trim();
+
+      for (const match of comment.matchAll(/--[a-z0-9][a-z0-9-]*/g)) {
+        add({
+          kind: 'comment-mention',
+          value: match[0],
+          file: where,
+          line,
+          context: body.slice(0, 60),
+          status: 'comment',
+        });
+      }
+      for (const name of data.names) {
+        if (body.includes(name)) {
+          add({
+            kind: 'comment-mention',
+            value: name,
+            file: where,
+            line,
+            context: body.slice(0, 60),
+            status: 'comment',
+          });
+        }
+      }
+      for (const name of [...data.binaries, ...data.repos]) {
+        if (body.includes(name)) {
+          add({
+            kind: 'comment-mention',
+            value: name,
+            file: where,
+            line,
+            context: body.slice(0, 60),
+            status: 'comment',
+          });
+        }
+      }
+
+      const marker = body.match(/\b(TODO|FIXME|HACK|XXX)\b/);
+      if (marker) {
+        add({
+          kind: 'comment-marker',
+          value: marker[1],
+          file: where,
+          line,
+          context: body.slice(0, 80),
+          status: 'marker',
+        });
+      }
+
+      const lines = comment.split('\n').length;
+      const longest = Math.max(...comment.split('\n').map((entry) => entry.length));
+      if (lines > 10 || longest > 140) {
+        add({
+          kind: 'comment-length',
+          value: lines > 10 ? `${lines} lines` : `${longest} chars`,
+          file: where,
+          line,
+          context: body.slice(0, 60),
+          status: 'comment',
+        });
+      }
+    }
+
     text.split('\n').forEach((line, index) => {
       const marker = line.match(/FALLBACK:\s*(.+)$/);
       if (marker) {
@@ -223,6 +303,9 @@ export async function collectHardcoded(root) {
     repositories: findings.filter((entry) => entry.kind === 'repository').length,
     modelFiles: findings.filter((entry) => entry.kind === 'model-file').length,
     fallbacks: findings.filter((entry) => entry.kind === 'fallback').length,
+    commentMentions: findings.filter((entry) => entry.kind === 'comment-mention').length,
+    commentMarkers: findings.filter((entry) => entry.kind === 'comment-marker').length,
+    longComments: findings.filter((entry) => entry.kind === 'comment-length').length,
     urls: findings.filter((entry) => entry.kind === 'url').length,
   };
 

@@ -589,6 +589,18 @@ await checkI18n(workspaces);
 await checkUiStrings(workspaces);
 await checkDuplication(workspaces);
 const hardcoded = await collectHardcoded(root);
+for (const entry of hardcoded.findings) {
+  if (entry.kind !== 'comment-marker' && entry.kind !== 'comment-length') continue;
+  report(
+    join(root, entry.file),
+    entry.line,
+    'comment-style',
+    entry.kind === 'comment-marker'
+      ? `${entry.value} comment: ${entry.context}`
+      : `comment is too long: ${entry.value}`,
+    'warning',
+  );
+}
 for (const entry of hardcoded.violations) {
   report(
     join(root, entry.file),
@@ -622,6 +634,9 @@ if (errors.length > 0) {
       `name(s), ${hardcoded.summary.binaries} binary name(s), ` +
       `${hardcoded.summary.repositories} repository(ies), ` +
       `${hardcoded.summary.modelFiles} model file(s), ${hardcoded.summary.violations} violation(s), ` +
-      `${hardcoded.summary.fallbacks} fallback marker(s). Run \`npm run audit:hardcoded\` for the full view.`,
+      `${hardcoded.summary.fallbacks} fallback marker(s), ` +
+      `${hardcoded.summary.commentMentions} comment mention(s), ` +
+      `${hardcoded.summary.commentMarkers + hardcoded.summary.longComments} comment warning(s). ` +
+      `Run \`npm run audit:hardcoded\` for the full view.`,
   );
 }

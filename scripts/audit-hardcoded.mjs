@@ -27,6 +27,9 @@ const titles = {
   'model-file': 'Model files',
   url: 'URLs',
   fallback: 'Fallback markers',
+  'comment-mention': 'Comment mentions',
+  'comment-marker': 'Comment markers',
+  'comment-length': 'Long comments',
 };
 
 console.log('Hardcoded backend knowledge');
@@ -35,17 +38,37 @@ console.log(
     `(${summary.codeOnlyFlags} code-only, ${summary.allowedFlags} allowed), ${summary.violations} violation(s), ` +
     `${summary.backends} backend name(s), ${summary.binaries} binary name(s), ` +
     `${summary.repositories} repository(ies), ${summary.modelFiles} model file(s), ` +
-    `${summary.urls} URL(s), ${summary.fallbacks} fallback marker(s).`,
+    `${summary.urls} URL(s), ${summary.fallbacks} fallback marker(s), ` +
+    `${summary.commentMentions} comment mention(s), ${summary.commentMarkers} TODO/FIXME, ` +
+    `${summary.longComments} long comment(s).`,
 );
 
-for (const kind of ['flag', 'backend', 'binary', 'repository', 'model-file', 'url', 'fallback']) {
+for (const kind of [
+  'flag',
+  'backend',
+  'binary',
+  'repository',
+  'model-file',
+  'url',
+  'fallback',
+  'comment-mention',
+  'comment-marker',
+  'comment-length',
+]) {
   const entries = visible.filter((entry) => entry.kind === kind);
   if (entries.length === 0) continue;
   console.log(`\n${titles[kind]} (${entries.length})`);
   for (const entry of entries) {
     const location = `${entry.file}:${entry.line}`;
     const context = entry.context ? ` · ${entry.context}` : '';
-    const status = entry.kind === 'fallback' ? 'marker' : entry.allowed ? 'allowed' : entry.status;
+    const status =
+      entry.kind === 'fallback'
+        ? 'marker'
+        : entry.kind.startsWith('comment-')
+          ? 'comment'
+          : entry.allowed
+            ? 'allowed'
+            : entry.status;
     console.log(`  ${location.padEnd(58)} ${entry.value.padEnd(32)} ${status}${context}`);
   }
 }

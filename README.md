@@ -392,4 +392,9 @@ UI polish, or bug reports. Keep the existing principles in mind:
 - no hardcoded backend names, binaries, repositories, model files or flags:
   they belong in `backends.json`; structural tooling flags (e.g. `--help`) go
   in `scripts/hardcoded-policy.json`. The architecture check fails otherwise;
-- every new user-facing string translated in every supported locale.
+- every new user-facing string translated in every supported locale;
+- comments explain **why**, not what the next line already says. Long blocks
+  (>10 lines or >140 columns) and `TODO`/`FIXME`/`HACK` markers are reported as
+  warnings by the architecture check. Comments are also scanned by
+  `npm run audit:hardcoded` when they mention backend names, flags, binaries or
+  repositories, because a stale comment is a bias for the next reader.
