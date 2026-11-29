@@ -265,6 +265,24 @@ export async function cleanupOldBinary(): Promise<void> {
   );
 }
 
+// Windows locks the running image, so move it aside before installing the new
+// file. The restarted process deletes the .old copy at startup.
+export async function replaceWindowsExecutable(
+  executable: string,
+  downloaded: string,
+): Promise<string> {
+  const previous = `${executable}.old`;
+  await rm(previous, { force: true }).catch(() => undefined);
+  await renameWithRetry(executable, previous);
+  try {
+    await renameWithRetry(downloaded, executable);
+  } catch (error) {
+    await renameWithRetry(previous, executable).catch(() => undefined);
+    throw error;
+  }
+  return previous;
+}
+
 export async function applyUpdate(
   downloaded: string,
   args: string[] = process.argv.slice(2),
@@ -273,17 +291,7 @@ export async function applyUpdate(
   const nextArgs = restartArguments(args);
 
   if (process.platform === 'win32') {
-    // Windows locks the running image, so move it aside before installing the
-    // new file. The restarted process deletes the .old copy at startup.
-    const previous = `${executable}.old`;
-    await rm(previous, { force: true }).catch(() => undefined);
-    await renameWithRetry(executable, previous);
-    try {
-      await renameWithRetry(downloaded, executable);
-    } catch (error) {
-      await renameWithRetry(previous, executable).catch(() => undefined);
-      throw error;
-    }
+    await replaceWindowsExecutable(executable, downloaded);
     spawn(executable, ['--restart-after', String(process.pid), ...nextArgs], {
       detached: true,
       stdio: 'inherit',
